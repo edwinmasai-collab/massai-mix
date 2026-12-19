@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.1.0",
+ "version": "2.1.1",
  "date": "2026-12-19",
- "size": 8740790,
- "zip": "MASSAI_MIX_v2.1.0.zip",
+ "size": 8741878,
+ "zip": "MASSAI_MIX_v2.1.1.zip",
  "notes": [
-  "Nyimbo 9 mpya za demo; sauti za MASSAI MIX, za kike na za vita; ala zinazofuata wimbo; Automix kamili (rudia mmoja/orodha/simama, futa uliochezwa); vitufe halisi vya kaseti na santuri; MWONEKANO mpya (picha, background, mpangilio); saa ya kidijitali; Full View; mipangilio yote ya zamani"
+  "Wimbo hauskwami tena: injini ya sauti imetulizwa, reverb inafanya kazi ikiwashwa tu, skrini ya simu imepunguziwa mzigo; chaguo jipya ⚙ Utulivu wa sauti na Hali nyepesi"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "9406c9b3c9ec4f1b",
+   "h": "09b964fa7bab6b00",
    "s": 4200
   },
   {
@@ -385,13 +385,13 @@
   },
   {
    "p": "js/core.js",
-   "h": "db9d0273d00a329c",
+   "h": "aefcf8f585aa8e01",
    "s": 11011
   },
   {
    "p": "js/engine.js",
-   "h": "8e712f8271172ec4",
-   "s": 46299
+   "h": "e3e30807e0693885",
+   "s": 46648
   },
   {
    "p": "js/skins.js",
@@ -400,8 +400,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "9662fc765f9deee0",
-   "s": 102907
+   "h": "be69eb34a1883258",
+   "s": 103646
   },
   {
    "p": "version.json"

@@ -7,7 +7,7 @@ const Engine = {
   irCache: null,
   init() {
     if (this.ctx) { if (this.ctx.state !== "running") this.ctx.resume(); return this.ctx; }
-    const ctx = this.ctx = new AC({ latencyHint: "interactive" });
+    const ctx = this.ctx = new AC({ latencyHint: (LS.mx_lat || (IS_PHONE() ? "playback" : "balanced")) });
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
     this.limiter = ctx.createDynamicsCompressor();
     this.limiter.threshold.value = -3; this.limiter.knee.value = 4; this.limiter.ratio.value = 12; this.limiter.attack.value = 0.003; this.limiter.release.value = 0.15;
@@ -111,7 +111,7 @@ class Deck {
     this.trim.connect(this.low); this.low.connect(this.mid); this.mid.connect(this.high); this.high.connect(this.hp); this.hp.connect(this.lp);
     this.lp.connect(this.dry); this.dry.connect(this.gate);
     this.lp.connect(this.echo); this.echo.connect(this.echoTone); this.echoTone.connect(this.echoFb); this.echoFb.connect(this.echo); this.echoTone.connect(this.echoWet); this.echoWet.connect(this.gate);
-    this.lp.connect(this.verb); this.verb.connect(this.verbWet); this.verbWet.connect(this.gate);
+    this.verbOn = false; this.verb.connect(this.verbWet); this.verbWet.connect(this.gate);
     this.lp.connect(this.fl); this.fl.connect(this.flFb); this.flFb.connect(this.fl); this.fl.connect(this.flWet); this.flWet.connect(this.gate);
     this.gate.connect(this.vu); this.gate.connect(this.fader); this.fader.connect(this.duckGain); this.duckGain.connect(this.xfGain); this.xfGain.connect(Engine.master);
     this.fx = { echo: 0, reverb: 0, flanger: 0 };
@@ -164,7 +164,9 @@ class Deck {
   setFx(name, amt) {
     this.fx[name] = amt; const t = Engine.ctx.currentTime;
     if (name === "echo") { const beat = this.curBpm ? 60 / this.curBpm : 0.5; this.echo.delayTime.setTargetAtTime(Math.min(1.9, beat * 0.75), t, 0.01); this.echoWet.gain.setTargetAtTime(amt * 0.8, t, 0.02); }
-    if (name === "reverb") this.verbWet.gain.setTargetAtTime(amt * 1.1, t, 0.03);
+    if (name === "reverb") { this.verbWet.gain.setTargetAtTime(amt * 1.1, t, 0.03); clearTimeout(this._vOff);
+      if (amt > 0 && !this.verbOn) { this.lp.connect(this.verb); this.verbOn = true; }
+      else if (amt <= 0 && this.verbOn) this._vOff = setTimeout(() => { if (this.fx.reverb <= 0 && this.verbOn) { try { this.lp.disconnect(this.verb); } catch (e) {} this.verbOn = false; } }, 4000); }
     if (name === "flanger") this.flWet.gain.setTargetAtTime(amt * 0.8, t, 0.02);
   }
   // ------------- loops

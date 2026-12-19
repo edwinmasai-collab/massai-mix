@@ -640,7 +640,9 @@ function settings() {
   <div><label class="fl">${L("RUSHA MASSAI MIX YENYEWE KILA…", "FIRE MASSAI MIX BY ITSELF EVERY…")}</label>${sel("sAt", [[0, L("Zima", "Off")], [2, "2 min"], [3, "3 min"], [5, "5 min"], [10, "10 min"]], +LS.mx_autotag || 0)}</div>
   <div><label class="fl">${L("KASI YA ZIADA YA SINGELI", "SINGELI EXTRA SPEED")}</label>${sel("sSb", [[0, "0%"], [10, "+10%"], [15, "+15%"], [20, "+20%"], [30, "+30%"]], LS.mx_singboost != null ? LS.mx_singboost : 15)}</div>
   <div><label class="fl">${L("BPM YA ALA (BILA WIMBO)", "INSTRUMENT BPM (NO SONG)")}</label><input class="in" type="number" id="sIb" min="60" max="220" value="${+(LS.mx_instbpm || 120)}"></div>
+  <div><label class="fl">${L("UTULIVU WA SAUTI (WIMBO USIKWAME)", "AUDIO STABILITY (NO STUTTER)")}</label>${sel("sLat", [["", L("Otomatiki", "Auto")], ["playback", L("Utulivu wa juu (simu dhaifu)", "Most stable (weak phones)")], ["balanced", L("Wastani", "Balanced")], ["interactive", L("Haraka (scratch kali, simu/PC yenye nguvu)", "Fastest (sharp scratch, strong device)")]], LS.mx_lat || "")}</div>
   <div><label class="fl">${L("MWANGWI WA KIPAZA SAUTI", "MICROPHONE ECHO")}</label>${sel("sMe", [["0", L("Zima", "Off")], ["1", L("Washa", "On")]], LS.mx_micecho === "1" ? "1" : "0")}</div></div>
+  ${chk("sx_lite", "mx_lite", "0", L("Hali nyepesi: punguza michoro ya skrini (simu dhaifu)", "Lite mode: lighter screen drawing (weak phones)"))}
   ${chk("sx_intro", "mx_introvoice", "1", L("Sauti ya MASSAI MIX app ikifunguliwa", "MASSAI MIX voice when the app opens"))}
   ${chk("sx_tagmix", "mx_tagmix", "1", L("MASSAI MIX kila wimbo mpya (Automix)", "MASSAI MIX on every new song (Automix)"))}
   ${chk("sx_tagrec", "mx_tagrec", "1", L("MASSAI MIX mwanzo wa kila rekodi", "MASSAI MIX at the start of each recording"))}
@@ -661,7 +663,7 @@ function settings() {
  $("modB").querySelectorAll("[data-ls]").forEach(c => c.onchange = () => { const k = c.dataset.ls; LS[k] = c.checked ? "1" : "0";
   if (k === "mx_split") Engine.setSplit(c.checked); if (k === "mx_vinyl0") for (let i = 0; i < 4; i++) LS["mx_vinyl" + i] = c.checked ? "1" : "0"; if (k === "mx_autogain") Engine.decks.forEach(d => { if (d.track) d.load && 0; }); });
  $("sLang").onchange = () => { LANG = LS.mx_lang = $("sLang").value; applyLang(); renderDeckSel(); render(); settings(); };
- $("sDecks").onchange = () => setDecks(+$("sDecks").value); $("sXf").onchange = () => LS.mx_xfade = $("sXf").value;
+ $("sDecks").onchange = () => setDecks(+$("sDecks").value); $("sXf").onchange = () => LS.mx_xfade = $("sXf").value; $("sLat").onchange = () => { LS.mx_lat = $("sLat").value; toast("✔ " + L("Itatumika ukifungua app upya", "Applies after restarting the app")); };
  $("sXc").onchange = () => { Engine.xfCurve = LS.mx_xcurve = $("sXc").value; Engine.applyXF(); }; $("sAt").onchange = () => LS.mx_autotag = $("sAt").value;
  $("sSb").onchange = () => LS.mx_singboost = $("sSb").value; $("sIb").onchange = () => LS.mx_instbpm = Math.max(60, Math.min(220, +$("sIb").value || 120)); $("sMe").onchange = () => { LS.mx_micecho = $("sMe").value; Engine.micEcho($("sMe").value === "1"); };
  $("sPw").onclick = () => { if ($("sPwO").value !== PW()) return toast("✖ " + L("Nenosiri la sasa si sahihi", "Current password is wrong")); if (!$("sPwN").value) return; LS.mx_pw = $("sPwN").value; toast("✔ " + L("Nenosiri limebadilishwa", "Password changed")); $("sPwO").value = $("sPwN").value = ""; };
@@ -686,7 +688,7 @@ window.massaiBack = function () {
 function render() { if (MODE === "player") { $("view").innerHTML = vPlayer(); afterPlayer(); } else { $("view").innerHTML = vDJ(); afterDJ(); } }
 let lastT = 0;
 function loop(ts) {
- requestAnimationFrame(loop); if (document.hidden || !Engine.ctx) return; autoTick(); if (ts - lastT < 15) return; lastT = ts;
+ requestAnimationFrame(loop); if (document.hidden || !Engine.ctx) return; autoTick(); if (ts - lastT < (IS_PHONE() || LS.mx_lite === "1" ? 32 : 15)) return; lastT = ts;
  if (Vis.on) Vis.draw();
  const hs = $("hspec"); if (hs && hs.offsetParent) { const g = hs.getContext("2d"), sp = Engine.spectrum(); g.clearRect(0, 0, hs.width, hs.height); if (sp) for (let i = 0; i < 40; i++) { const v = sp[2 + i * 5] / 255; g.fillStyle = `hsl(${350 - i * 4},90%,55%)`; g.fillRect(i * 6.5, hs.height - v * hs.height, 5, v * hs.height); } }
  if (MODE === "dj") {
