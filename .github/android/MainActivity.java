@@ -45,6 +45,12 @@ public class MainActivity extends BridgeActivity {
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, p, id);
         }
         @JavascriptInterface public void stop() { if (tts != null) tts.stop(); }
+        @JavascriptInterface public void fullscreen(boolean on) { runOnUiThread(() -> {
+            android.view.View v = getWindow().getDecorView();
+            if (on) { v.setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+            else v.setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_VISIBLE);
+        }); }
     }
 
     @Override

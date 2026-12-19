@@ -15,6 +15,10 @@ const Engine = {
     this.master.connect(this.limiter); this.limiter.connect(this.analyser); this.analyser.connect(ctx.destination);
     try { this.recDest = ctx.createMediaStreamDestination(); this.limiter.connect(this.recDest); } catch (e) { this.recDest = null; }
     this.fxBus = ctx.createGain(); this.fxBus.connect(this.master);       // sound effects / samplers
+    this.dropBus = ctx.createGain(); this.dropBus.gain.value = +(LS.mx_dropvol || 0.9); this.dropBus.connect(this.master);  // MASSAI voices
+    this.instBus = ctx.createGain(); this.instBus.gain.value = +(LS.mx_instvol || 0.7); this.instBus.connect(this.master);  // instruments
+    this.pflBus = ctx.createGain();
+    if (LS.mx_split === "1") this.setSplit(true);
     for (let i = 0; i < 4; i++) this.decks.push(new Deck(i));
     this.applyXF();
     return ctx;
@@ -25,11 +29,21 @@ const Engine = {
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
     return (this.irCache = b);
   },
+  // split cue: left ear = the mix, right ear = PFL (deck you prepare) - for headphones on one device
+  setSplit(on) {
+    const ctx = this.ctx; if (!ctx) return; this.split = on;
+    try { this.analyser.disconnect(); } catch (e) {} if (this._merge) { try { this._merge.disconnect(); this._mm.disconnect(); this.pflBus.disconnect(); } catch (e) {} }
+    if (!on) { this.analyser.connect(ctx.destination); return; }
+    const m = this._merge = ctx.createChannelMerger(2); const mm = this._mm = ctx.createGain(); mm.channelCount = 1; mm.channelCountMode = "explicit";
+    const pm = ctx.createGain(); pm.channelCount = 1; pm.channelCountMode = "explicit";
+    this.analyser.connect(mm); mm.connect(m, 0, 0); this.pflBus.connect(pm); pm.connect(m, 0, 1); m.connect(ctx.destination);
+  },
   setXF(v) { this.xf = Math.max(0, Math.min(1, v)); this.applyXF(); },
   applyXF() {
     const x = this.xf, curve = this.xfCurve;
     let a, b;
-    if (curve === "cut") { a = x < 0.95 ? 1 : (1 - x) * 20; b = x > 0.05 ? 1 : x * 20; }
+    if (curve === "cut" || curve === "scratch") { a = Math.min(1, (1 - x) * 14); b = Math.min(1, x * 14); }
+    else if (curve === "full") { a = Math.min(1, 2 * (1 - x)); b = Math.min(1, 2 * x); }
     else { a = Math.cos(x * Math.PI / 2); b = Math.cos((1 - x) * Math.PI / 2); }
     this.decks.forEach(d => { const side = d.xfSide; const g = side === "A" ? a : side === "B" ? b : 1; d.xfGain.gain.setTargetAtTime(g, this.ctx.currentTime, 0.012); });
   },
@@ -61,7 +75,8 @@ const Engine = {
   },
   micEcho(on) { if (!this.mic) return; this.mic.fb.gain.value = on ? 0.42 : 0; this.mic.wet.gain.value = on ? 0.55 : 0; },
   micOff() { if (!this.mic) return; this.mic.st.getTracks().forEach(t => t.stop()); try { this.mic.g.disconnect(); this.mic.wet.disconnect(); } catch (e) {} this.mic = null; this.duck(false); },
-  duck(on) { this.decks.forEach(d => d.duckGain.gain.setTargetAtTime(on && LS.mx_duck !== "0" ? 0.45 : 1, this.ctx.currentTime, 0.08)); }
+  duck(on) { this.decks.forEach(d => d.duckGain.gain.setTargetAtTime(on && LS.mx_duck !== "0" ? 0.45 : 1, this.ctx.currentTime, 0.08)); },
+  duckFor(sec) { if (LS.mx_dropduck === "0") return; const t = this.ctx.currentTime; this.decks.forEach(d => { const g = d.duckGain.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.4, t, 0.05); g.setTargetAtTime(this.mic ? 0.45 : 1, t + sec, 0.25); }); }
 };
 
 // ======================================================================= DECK
@@ -92,6 +107,7 @@ class Deck {
     this.fader = ctx.createGain(); this.fader.gain.value = 0.85;
     this.duckGain = ctx.createGain(); this.xfGain = ctx.createGain();
     this.vu = ctx.createAnalyser(); this.vu.fftSize = 512;
+    this.pfl = ctx.createGain(); this.pfl.gain.value = 0; this.lp.connect(this.pfl); this.pfl.connect(Engine.pflBus); this.autoGain = 1;
     this.trim.connect(this.low); this.low.connect(this.mid); this.mid.connect(this.high); this.high.connect(this.hp); this.hp.connect(this.lp);
     this.lp.connect(this.dry); this.dry.connect(this.gate);
     this.lp.connect(this.echo); this.echo.connect(this.echoTone); this.echoTone.connect(this.echoFb); this.echoFb.connect(this.echo); this.echoTone.connect(this.echoWet); this.echoWet.connect(this.gate);
@@ -102,8 +118,9 @@ class Deck {
     this._td = new Float32Array(512);
   }
   get duration() { return this.buf ? this.buf.duration : 0; }
-  get speed() { return this.rate * (1 + this.pitch * this.pitchRange) * (1 + this.bend); }
-  get curBpm() { return this.bpm ? this.bpm * (1 + this.pitch * this.pitchRange) : 0; }
+  get speed() { return this.rate * (this.rpm || 1) * (1 + this.pitch * this.pitchRange) * (1 + this.bend); }
+  get curBpm() { return this.bpm ? this.bpm * (this.rpm || 1) * (1 + this.pitch * this.pitchRange) : 0; }
+  snap(t) { if (LS.mx_snap === "0" || !this.bpm) return t; const b = 60 / this.bpm; return Math.max(0, this.first + Math.round((t - this.first) / b) * b); }
   pos() {
     if (!this.playing) return this.offset;
     let p = this.offset + (Engine.ctx.currentTime - this.t0) * this.speed;
@@ -112,7 +129,9 @@ class Deck {
   }
   load(buf, track) {
     this.stop(true); this.buf = buf; this.track = track; this.offset = 0; this.loop = null; this.bpm = track && track.bpm || 0;
-    this.cues = (track && track.cues) ? track.cues.slice() : []; this.pitch = 0; this.bend = 0;
+    this.cues = (track && track.cues) ? track.cues.slice() : []; this.pitch = 0; this.bend = 0; this.first = track && track.first || 0; this.rpm = 1;
+    this.autoGain = LS.mx_autogain !== "0" && track && track.rms ? Math.max(0.5, Math.min(2, 0.17 / track.rms)) : 1;
+    this.trim.gain.value = this.autoGain * Math.pow((KN["trim_" + this.i] != null ? KN["trim_" + this.i] : 0.75) / 0.75, 2);
   }
   _start(at) {
     const ctx = Engine.ctx; this._kill();
@@ -133,7 +152,7 @@ class Deck {
   setPitch(v) { this.pitch = Math.max(-1, Math.min(1, v)); this.setRate(); }
   nudge(v) { this.bend = v; this.setRate(); }
   // CUE (Pioneer style): stopped -> set cue here; playing -> go back to cue and stop
-  cue() { if (this.playing) { this.pause(); this.offset = this.cuePoint || 0; } else { this.cuePoint = this.pos(); } }
+  cue() { if (this.playing) { this.pause(); this.offset = this.cuePoint || 0; } else { this.cuePoint = this.snap(this.pos()); this.offset = this.cuePoint; } }
   // ------------- EQ / filter (values -1..1)
   eq(band, v) { const g = v < 0 ? v * 26 : v * 9; this[band].gain.setTargetAtTime(g, Engine.ctx.currentTime, 0.02); }
   filter(v) { // -1 = low-pass full, 0 = off, +1 = high-pass full
@@ -165,7 +184,7 @@ class Deck {
   rollStart(beats) { if (!this.playing) return; this._rollFrom = this.pos(); this._rollT = Engine.ctx.currentTime; this.setLoop(this._rollFrom, this._rollFrom + beats * this.beatLen(), beats); }
   rollEnd() { if (this._rollFrom == null) return; const real = this._rollFrom + (Engine.ctx.currentTime - this._rollT) * this.speed; this._rollFrom = null; this.loop = null; if (this.playing) this._start(real); }
   // ------------- hot cues
-  hotCue(n) { if (!this.buf) return false; if (this.cues[n] == null) { this.cues[n] = this.pos(); return "set"; } this.seek(this.cues[n]); if (!this.playing) this.play(); return "jump"; }
+  hotCue(n) { if (!this.buf) return false; if (this.cues[n] == null) { this.cues[n] = this.snap(this.pos()); return "set"; } this.seek(this.cues[n]); if (!this.playing) this.play(); return "jump"; }
   // ------------- vinyl effects
   brake(sec = 1.4) {
     if (!this.playing || !this.src) return; const ctx = Engine.ctx, s = this.src, t = ctx.currentTime;
@@ -240,6 +259,7 @@ const Analyze = {
     }
     return Array.from(out, v => Math.round(v * 1000) / 1000);
   },
+  rms(buf) { const d = buf.getChannelData(0); let s = 0, n = 0; for (let i = 0; i < d.length; i += 97) { s += d[i] * d[i]; n++; } return Math.sqrt(s / Math.max(1, n)); },
   bpm(buf) {
     try {
       const sr = buf.sampleRate, d0 = buf.getChannelData(0), hop = Math.floor(sr / 100); // 10ms frames
@@ -249,7 +269,10 @@ const Analyze = {
       if (env.length < 300) return 0;
       let best = 0, bestLag = 0; const minL = Math.floor(6000 / 180), maxL = Math.ceil(6000 / 70);
       for (let L = minL; L <= maxL; L++) { let s = 0; for (let i = 0; i + L < env.length; i++) s += env[i] * env[i + L]; s /= (env.length - L); if (s > best) { best = s; bestLag = L; } }
-      if (!bestLag) return 0; let bpm = 6000 / bestLag; while (bpm < 75) bpm *= 2; while (bpm > 175) bpm /= 2; return Math.round(bpm * 10) / 10;
+      if (!bestLag) return 0; let bpm = 6000 / bestLag; while (bpm < 75) bpm *= 2; while (bpm > 175) bpm /= 2;
+      // beat phase (first beat) for the grid, cue snapping and instruments
+      const per = 6000 / bpm; let bp = 0, bs = -1; for (let ph = 0; ph < per; ph++) { let sm = 0; for (let k = ph; k < env.length; k += per) sm += env[Math.floor(k)]; if (sm > bs) { bs = sm; bp = ph; } }
+      this.lastFirst = ((startS / sr) + bp / 100) % (60 / bpm); return Math.round(bpm * 10) / 10;
     } catch (e) { return 0; }
   }
 };
@@ -259,9 +282,8 @@ const SFX = {
   list: [
     { k: "horn", n: ["Honi ya DJ", "Air Horn"], c: "#ff3b3b" }, { k: "siren", n: ["King'ora", "Siren"], c: "#ff8a00" }, { k: "police", n: ["Polisi", "Police"], c: "#2f7bff" },
     { k: "rewind", n: ["Rudisha (Rewind)", "Rewind"], c: "#a855f7" }, { k: "scratch", n: ["Scratch", "Scratch"], c: "#22d3ee" }, { k: "laser", n: ["Laser", "Laser"], c: "#10b981" },
-    { k: "bomb", n: ["Bomu", "Bomb Drop"], c: "#ef4444" }, { k: "guns", n: ["Risasi", "Gun Shots"], c: "#9ca3af" }, { k: "crowd", n: ["Shangwe", "Crowd Cheer"], c: "#f59e0b" },
-    { k: "waves", n: ["Mawimbi", "Waves"], c: "#38bdf8" }, { k: "riser", n: ["Kupanda (Riser)", "Riser"], c: "#e879f9" }, { k: "subdrop", n: ["Bezi Chini", "Sub Drop"], c: "#6366f1" },
-    { k: "whistle", n: ["Filimbi", "Whistle"], c: "#facc15" }, { k: "tag", n: ["MASSAI MIX (sauti)", "MASSAI MIX (voice)"], c: "#ffd54a" },
+    { k: "bomb", n: ["Bomu", "Bomb Drop"], c: "#ef4444" }, { k: "waves", n: ["Mawimbi", "Waves"], c: "#38bdf8" }, { k: "riser", n: ["Kupanda (Riser)", "Riser"], c: "#e879f9" }, { k: "subdrop", n: ["Bezi Chini", "Sub Drop"], c: "#6366f1" },
+    { k: "whistle", n: ["Filimbi", "Whistle"], c: "#facc15" },
     { k: "ngoma", n: ["Ngoma", "Ngoma Drum"], c: "#b45309" }, { k: "conga", n: ["Konga", "Conga"], c: "#d97706" }, { k: "clap", n: ["Makofi", "Clap"], c: "#fb7185" },
     { k: "piano", n: ["Kinanda", "Keyboard"], c: "#f8fafc" }, { k: "organ", n: ["Ogani", "Organ"], c: "#c084fc" }, { k: "guitar", n: ["Gitaa", "Guitar"], c: "#fbbf24" }, { k: "sax", n: ["Saksafoni", "Saxophone"], c: "#eab308" }
   ],
@@ -311,17 +333,21 @@ const SFX = {
   pluck(f, t, out) { const ctx = Engine.ctx, sr = ctx.sampleRate, N = Math.floor(sr / f), len = Math.floor(sr * 1.2), b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0); for (let i = 0; i < N; i++) d[i] = Math.random() * 2 - 1; for (let i = N; i < len; i++) d[i] = 0.996 * 0.5 * (d[i - N] + d[i - N + 1]); const s = ctx.createBufferSource(); s.buffer = b; const g = ctx.createGain(); g.gain.value = 0.4; s.connect(g); g.connect(out); s.start(t); }
 };
 
-// DJ voice tag: user's own recording if any, otherwise the phone's voice saying MASSAI MIX (deep)
-const DJVoice = {
-  say() {
-    if (UserSounds.buf.__tag) { const ctx = Engine.ctx, s = ctx.createBufferSource(); s.buffer = UserSounds.buf.__tag; const g = ctx.createGain(); g.gain.value = 1.1; s.connect(g); g.connect(Engine.fxBus); s.start(); return; }
-    const text = LS.mx_tagtext || "Massai Mix!";
-    try {
-      if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.pitch = 0.3; u.rate = 0.82; u.volume = 1; u.lang = "en-GB"; speechSynthesis.cancel(); speechSynthesis.speak(u); return; }
-      if (window.MassaiAndroid && MassaiAndroid.speak) MassaiAndroid.speak(text, "en-GB", 0.82, 1, "tag");
-    } catch (e) {}
-  }
+// ======================================================================= MASSAI VOICES (ident drops) + WAR / ACTION clips (from MASSAI MIX DJ PLAYER)
+const VOICES = [["massai_mix_deep", "MASSAI MIX (DEEP)"], ["massai_music_mix", "MASSAI MUSIC MIX"], ["massai_mix_echo", "MASSAI MIX (ECHO)"], ["hii_ni_massai_mix", "HII NI MASSAI MIX"], ["dj_massai_in_mix", "DJ MASSAI IN THE MIX"], ["massai_robot", "MASSAI ROBOT"], ["massai_monster", "MASSAI! (MONSTER)"], ["haters_perfect", "HATERS MAKE US PERFECT"], ["dj_massai_singeli", "DJ MASSAI (SINGELI)"]];
+const LADY = [["lady_massai", "MMM… MASSAI MIX"], ["lady_baby", "OOH BABY… MASSAI MIX"], ["lady_love", "HII NI MASSAI MIX, MPENZI"], ["lady_karibu", "KARIBU MPENZI… DJ MASSAI"]];
+const WAR = [["helicopter", "HELIKOPTA", "HELICOPTER"], ["radio_massai", "RADIO: MASSAI IN THE MIX", "RADIO: MASSAI IN THE MIX"], ["mayday", "MAYDAY MAYDAY", "MAYDAY MAYDAY"], ["gogogo", "GO! GO! GO!", "GO! GO! GO!"], ["attack_cloud", "ATTACK THE CLOUD", "ATTACK THE CLOUD"], ["running", "WATU WANAKIMBIA", "PEOPLE RUNNING"], ["gunshot", "RISASI MOJA", "SINGLE SHOT"], ["gun_burst", "RISASI MFULULIZO", "GUN BURST"], ["explosion", "MLIPUKO", "EXPLOSION"], ["war_scene", "VITA KAMILI", "FULL WAR SCENE"]];
+const Clips = {
+  cache: {},
+  async get(url) { if (this.cache[url]) return this.cache[url]; const r = await fetch(url); if (!r.ok) throw new Error(url); const b = await Engine.ctx.decodeAudioData(await r.arrayBuffer()); return (this.cache[url] = b); },
+  play(buf, bus, duck) { const ctx = Engine.ctx, s = ctx.createBufferSource(); s.buffer = buf; s.connect(bus || Engine.dropBus); s.start(); if (duck) Engine.duckFor(buf.duration); return s; },
+  async drop(id, speed) { Engine.init(); id = id || LS.mx_drop || "massai_mix_deep";
+    if (id === "random") { const all = VOICES.concat(LADY).map(v => v[0]).filter(v => !hiddenSfx.includes(v)); id = all[Math.floor(Math.random() * all.length)]; }
+    if (UserSounds.buf[id]) return this.play(UserSounds.buf[id], Engine.dropBus, true);
+    try { this.play(await this.get("assets/voices/" + id + "_" + (speed || LS.mx_dropspeed || "n") + ".mp3"), Engine.dropBus, true); } catch (e) { toast("⚠ " + id); } },
+  async war(id) { Engine.init(); try { this.play(await this.get("assets/fx/" + id + ".mp3"), Engine.fxBus, /radio|mayday|gogogo|attack/.test(id)); } catch (e) { toast("⚠ " + id); } }
 };
+const DJVoice = { say() { const own = UserSounds.buf.__tag; if (own && LS.mx_drop === "__tag") return Clips.play(own, Engine.dropBus, true); Clips.drop(); } };
 
 // user sound bank (uploaded / recorded), decoded on demand
 const UserSounds = { buf: {}, async load(list) { for (const s of list) { if (this.buf[s.id]) continue; try { const b = await DB.blob(s.id); if (b) this.buf[s.id] = await Engine.ctx.decodeAudioData(await b.arrayBuffer()); } catch (e) {} } } };
@@ -334,3 +360,49 @@ const Demos = [
   { id: "demo_house", title: "Haters Make Us Perfect", artist: "MASSAI MIX (Demo)", bpm: 124, style: "house" }
 ];
 // demo songs are pre-made files in assets/demos (original beats made for MASSAI MIX)
+
+// ======================================================================= INSTRUMENTS that follow the playing song (BPM + beat)
+const INST_LOOPS = [
+  ["ngoma", ["Ngoma", "Drums"], "#b45309"], ["konga", ["Konga", "Congas"], "#d97706"], ["shaker", ["Manyanga", "Shaker"], "#a3a3a3"], ["makofi", ["Makofi", "Claps"], "#fb7185"],
+  ["kinanda", ["Kinanda", "Keyboard"], "#f8fafc"], ["ogani", ["Ogani", "Organ"], "#c084fc"], ["gitaa", ["Gitaa", "Guitar"], "#fbbf24"], ["sax", ["Saksafoni", "Saxophone"], "#eab308"], ["bass", ["Bezi", "Bass"], "#6366f1"]
+];
+const KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const Inst = {
+  on: new Set(), singeli: false, _t: null, _last: -1, _src: null,
+  toggle(k) { Engine.init(); this.on.has(k) ? this.on.delete(k) : this.on.add(k); this.run(); return this.on.has(k); },
+  run() { if ((this.on.size || this.singeli) && !this._t) this._t = setInterval(() => this.tick(), 25); if (!this.on.size && !this.singeli && this._t) { clearInterval(this._t); this._t = null; } },
+  clock() { // which deck leads: the playing one (if two, the louder side of the crossfader)
+    const ds = Engine.decks.filter(d => d.playing && d.bpm && !d._touch); let d = ds[0];
+    if (ds.length > 1) d = ds.sort((a, b) => b.xfGain.gain.value * b.fader.gain.value - a.xfGain.gain.value * a.fader.gain.value)[0];
+    if (d) { const bl = 60 / d.bpm; return { beat: (d.pos() - d.first) / bl, spb: bl / d.speed, deck: d, bpm: d.curBpm }; }
+    const bpm = +(LS.mx_instbpm || 120), spb = 60 / bpm; if (!this._free) this._free = Engine.ctx.currentTime; return { beat: (Engine.ctx.currentTime - this._free) / spb, spb, deck: null, bpm };
+  },
+  tick() {
+    const ctx = Engine.ctx; if (!ctx) return; const c = this.clock(); if (c.deck !== this._src) { this._src = c.deck; this._last = Math.floor(c.beat * 4); }
+    const ahead = 0.12; let step = Math.floor(c.beat * 4) + 1;
+    if (step < this._last - 8 || step > this._last + 64) this._last = step - 1;   // seek / jump
+    while (true) { const when = ctx.currentTime + (step / 4 - c.beat) * c.spb; if (when > ctx.currentTime + ahead) break; if (step > this._last) { this._last = step; this.play(step, Math.max(ctx.currentTime, when), c.spb); } step++; }
+  },
+  scale() { const root = 48 + (+(LS.mx_key != null ? LS.mx_key : 9)); const minor = (LS.mx_scale || "min") === "min"; return { root, steps: minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9], chords: minor ? [[0, 3, 7], [8, 12, 15], [10, 14, 17], [7, 10, 14]] : [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]] }; },
+  hz: m => 440 * Math.pow(2, (m - 69) / 12),
+  play(step, t, spb) {
+    const q = ((step % 16) + 16) % 16, bar = Math.floor(step / 16), sc = this.scale(), ch = sc.chords[((bar % 4) + 4) % 4], out = Engine.instBus, S = SFX, ctx = Engine.ctx;
+    const kick = (v = 1) => { const o = ctx.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.1); const g = ctx.createGain(); S.env(g, t, 0.002, 0.03, 0.22, v); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.3); };
+    const noise = (f, d, v, type = "highpass") => { const n = S.noise(d + 0.02); const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = ctx.createGain(); S.env(g, t, 0.001, 0.005, d, v); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); };
+    const tone = (m, d, type, v, cut = 3000) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = this.hz(m); const lp = ctx.createBiquadFilter(); lp.frequency.value = cut; const g = ctx.createGain(); S.env(g, t, 0.01, d * 0.6, d * 0.4, v); o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05); };
+    const drum = (f, v, d = 0.25) => { const o = ctx.createOscillator(); o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.03); const g = ctx.createGain(); S.env(g, t, 0.002, 0.02, d, v); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05); };
+    const on = k => this.on.has(k);
+    if (on("ngoma")) { if (q === 0 || q === 8) kick(0.8); if ([3, 6, 11, 14].includes(q)) drum(110, 0.5); if (q === 10) drum(160, 0.45); }
+    if (on("konga")) { if ([2, 5, 7, 10, 13, 15].includes(q)) drum(q % 2 ? 330 : 250, 0.35, 0.18); }
+    if (on("shaker")) noise(7000, q % 2 ? 0.03 : 0.05, q % 4 === 2 ? 0.16 : 0.08);
+    if (on("makofi") && (q === 4 || q === 12)) { [0, 0.01, 0.022].forEach(d => { const n = S.noise(0.2); const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500; const g = ctx.createGain(); S.env(g, t + d, 0.001, 0.005, 0.15, 0.6); n.connect(bp); bp.connect(g); g.connect(out); n.start(t + d); }); }
+    if (on("kinanda") && [2, 6, 10, 14].includes(q)) ch.forEach(i => tone(sc.root + 12 + i, spb * 0.45, "triangle", 0.07, 4000));
+    if (on("ogani") && q === 0) ch.forEach(i => [1, 2].forEach(h => tone(sc.root + 12 * h + i, spb * 3.8, "sine", 0.05 / h)));
+    if (on("gitaa") && q % 2 === 0) { const n = ch[(q / 2) % 3] + (q % 8 === 6 ? 12 : 0); S.pluck(this.hz(sc.root + 12 + n), t, out); }
+    if (on("sax") && bar % 2 === 0 && [0, 3, 6, 8, 12].includes(q)) { const m = sc.root + 24 + sc.steps[[0, 2, 3, 1, 4][[0, 3, 6, 8, 12].indexOf(q)]]; const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = this.hz(m); const v = ctx.createOscillator(); v.frequency.value = 5.5; const va = ctx.createGain(); va.gain.value = 4; v.connect(va); va.connect(o.frequency); const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = this.hz(m) * 3; const g = ctx.createGain(); const d = spb * (q === 12 ? 1.6 : 0.7); S.env(g, t, 0.03, d * 0.7, d * 0.3, 0.22); o.connect(bp); bp.connect(g); g.connect(out); o.start(t); v.start(t); o.stop(t + d + 0.1); v.stop(t + d + 0.1); }
+    if (on("bass") && [0, 3, 6, 10, 12].includes(q)) tone(sc.root - 12 + ch[0], spb * 0.4, "sawtooth", 0.16, 500);
+    if (this.singeli) { // singeli: fast snare/hat rolls locked to the beat
+      if (q % 4 === 0) kick(0.7); noise(8000, 0.025, q % 2 ? 0.07 : 0.12); if ([4, 12].includes(q)) noise(1800, 0.12, 0.42, "bandpass"); if ([7, 10, 15].includes(q)) noise(2200, 0.06, 0.22, "bandpass"); if ([2, 6, 9, 13].includes(q)) drum(260, 0.3, 0.12);
+    }
+  }
+};

@@ -1,20 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.0.0",
+ "version": "2.1.0",
  "date": "2026-12-19",
- "size": 6969712,
- "zip": "MASSAI_ARCHIVE_PRO_v2.0.0.zip",
+ "size": 8740790,
+ "zip": "MASSAI_MIX_v2.1.0.zip",
  "notes": [
-  "MASSAI MIX 2.0 - mwonekano mpya wa DJ na Audio Player",
-  "Deki 1-4 (PC) / 1-2 (simu)",
-  "Kaseti, reels na santuri 5",
-  "SFX, loop, scratch, reverb, echo, visualizer"
+  "Nyimbo 9 mpya za demo; sauti za MASSAI MIX, za kike na za vita; ala zinazofuata wimbo; Automix kamili (rudia mmoja/orodha/simama, futa uliochezwa); vitufe halisi vya kaseti na santuri; MWONEKANO mpya (picha, background, mpangilio); saa ya kidijitali; Full View; mipangilio yote ya zamani"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "df13c1ebd0c5580a",
-   "s": 33349
+   "h": "a1628f9d0b16cf33",
+   "s": 36981
   },
   {
    "p": "manifest.webmanifest",
@@ -23,8 +20,8 @@
   },
   {
    "p": "sw.js",
-   "h": "bd313c6c90ee298d",
-   "s": 4300
+   "h": "9406c9b3c9ec4f1b",
+   "s": 4200
   },
   {
    "p": "assets/icon-192.png",
@@ -47,24 +44,14 @@
    "s": 2714991
   },
   {
-   "p": "assets/demos/demo_amapiano.m4a",
-   "h": "72fd01c6e76aa7ad",
-   "s": 876266
+   "p": "assets/intro_land.mp4",
+   "h": "6145a30f189d2641",
+   "s": 2458152
   },
   {
-   "p": "assets/demos/demo_bongo.m4a",
-   "h": "d8501818e156aa89",
-   "s": 879962
-  },
-  {
-   "p": "assets/demos/demo_house.m4a",
-   "h": "1aa05f67f6df4baa",
-   "s": 898592
-  },
-  {
-   "p": "assets/demos/demo_singeli.m4a",
-   "h": "bc9dd3b75938b8f2",
-   "s": 888925
+   "p": "assets/demos/list.json",
+   "h": "e7554a4713dbd675",
+   "s": 1372
   },
   {
    "p": "assets/fonts/anton.woff2",
@@ -92,24 +79,329 @@
    "s": 15688
   },
   {
+   "p": "assets/fx/attack_cloud.mp3",
+   "h": "b61030a6177f1303",
+   "s": 23449
+  },
+  {
+   "p": "assets/fx/explosion.mp3",
+   "h": "be82b9f6475453c6",
+   "s": 40586
+  },
+  {
+   "p": "assets/fx/gogogo.mp3",
+   "h": "8d202292f4119e45",
+   "s": 35779
+  },
+  {
+   "p": "assets/fx/gun_burst.mp3",
+   "h": "e5ae9b58d5c89820",
+   "s": 24494
+  },
+  {
+   "p": "assets/fx/gunshot.mp3",
+   "h": "f2ccd587d430c903",
+   "s": 14254
+  },
+  {
+   "p": "assets/fx/helicopter.mp3",
+   "h": "4a4c34a35a60a85f",
+   "s": 48527
+  },
+  {
+   "p": "assets/fx/mayday.mp3",
+   "h": "6ad31c9443262784",
+   "s": 37660
+  },
+  {
+   "p": "assets/fx/radio_massai.mp3",
+   "h": "cf05431bc6248364",
+   "s": 26793
+  },
+  {
+   "p": "assets/fx/running.mp3",
+   "h": "0157b64cd9bae262",
+   "s": 40586
+  },
+  {
+   "p": "assets/fx/war_scene.mp3",
+   "h": "a3fe84ca460b801a",
+   "s": 72559
+  },
+  {
+   "p": "assets/pics/dj1.jpg",
+   "h": "6bb96a9c349fc85a",
+   "s": 105494
+  },
+  {
+   "p": "assets/pics/dj1_sq.jpg",
+   "h": "193f31c9b4a54591",
+   "s": 33780
+  },
+  {
+   "p": "assets/pics/dj2.jpg",
+   "h": "db023433bf36e3a8",
+   "s": 156123
+  },
+  {
+   "p": "assets/pics/dj2_sq.jpg",
+   "h": "9a330fa6c4aaa281",
+   "s": 35086
+  },
+  {
+   "p": "assets/pics/dj3.jpg",
+   "h": "c20e97acaa25118d",
+   "s": 213243
+  },
+  {
+   "p": "assets/pics/dj3_sq.jpg",
+   "h": "9d9b22a91823c5fe",
+   "s": 47390
+  },
+  {
+   "p": "assets/pics/dj4.jpg",
+   "h": "446552f0892f9d9e",
+   "s": 256745
+  },
+  {
+   "p": "assets/pics/dj4_sq.jpg",
+   "h": "e1d676dd8c9f5edd",
+   "s": 59154
+  },
+  {
+   "p": "assets/pics/dj5.jpg",
+   "h": "aaf4d8a207a24e28",
+   "s": 245035
+  },
+  {
+   "p": "assets/pics/dj5_sq.jpg",
+   "h": "1e62a5d69014103f",
+   "s": 57253
+  },
+  {
+   "p": "assets/pics/dj6.jpg",
+   "h": "aef4f07aacf745c1",
+   "s": 110354
+  },
+  {
+   "p": "assets/pics/dj6_sq.jpg",
+   "h": "c349754d1b676c04",
+   "s": 32836
+  },
+  {
+   "p": "assets/voices/dj_massai_in_mix_f.mp3",
+   "h": "428140f290611ff0",
+   "s": 22510
+  },
+  {
+   "p": "assets/voices/dj_massai_in_mix_n.mp3",
+   "h": "03136bc4c27c7813",
+   "s": 24078
+  },
+  {
+   "p": "assets/voices/dj_massai_in_mix_s.mp3",
+   "h": "b6e31dff49955b1d",
+   "s": 27474
+  },
+  {
+   "p": "assets/voices/dj_massai_singeli_f.mp3",
+   "h": "947924754b506ba1",
+   "s": 30870
+  },
+  {
+   "p": "assets/voices/dj_massai_singeli_n.mp3",
+   "h": "eabb7a1de7b5fbce",
+   "s": 34004
+  },
+  {
+   "p": "assets/voices/dj_massai_singeli_s.mp3",
+   "h": "e716d02c14a2b232",
+   "s": 37400
+  },
+  {
+   "p": "assets/voices/haters_perfect_f.mp3",
+   "h": "b2f921c994dedaed",
+   "s": 20943
+  },
+  {
+   "p": "assets/voices/haters_perfect_n.mp3",
+   "h": "19b017da53470795",
+   "s": 23294
+  },
+  {
+   "p": "assets/voices/haters_perfect_s.mp3",
+   "h": "5691a3fb07504810",
+   "s": 24861
+  },
+  {
+   "p": "assets/voices/hii_ni_massai_mix_f.mp3",
+   "h": "c0850b6505ecd2a8",
+   "s": 21727
+  },
+  {
+   "p": "assets/voices/hii_ni_massai_mix_n.mp3",
+   "h": "887cbb2a7fa9f485",
+   "s": 23033
+  },
+  {
+   "p": "assets/voices/hii_ni_massai_mix_s.mp3",
+   "h": "627e0a814c6aea78",
+   "s": 25645
+  },
+  {
+   "p": "assets/voices/lady_baby_f.mp3",
+   "h": "412d54c684bfdab2",
+   "s": 28780
+  },
+  {
+   "p": "assets/voices/lady_baby_n.mp3",
+   "h": "554ec616ac8244e6",
+   "s": 30608
+  },
+  {
+   "p": "assets/voices/lady_baby_s.mp3",
+   "h": "69c21c89bc98525b",
+   "s": 34265
+  },
+  {
+   "p": "assets/voices/lady_karibu_f.mp3",
+   "h": "53a1afb92c54b81a",
+   "s": 37139
+  },
+  {
+   "p": "assets/voices/lady_karibu_n.mp3",
+   "h": "3d068f2446a5aaf5",
+   "s": 38967
+  },
+  {
+   "p": "assets/voices/lady_karibu_s.mp3",
+   "h": "68669e1c57b7fcec",
+   "s": 41841
+  },
+  {
+   "p": "assets/voices/lady_love_f.mp3",
+   "h": "82409d6e6864ecd1",
+   "s": 35833
+  },
+  {
+   "p": "assets/voices/lady_love_n.mp3",
+   "h": "2332b620af5141e5",
+   "s": 37661
+  },
+  {
+   "p": "assets/voices/lady_love_s.mp3",
+   "h": "75776b5750a65e04",
+   "s": 43147
+  },
+  {
+   "p": "assets/voices/lady_massai_f.mp3",
+   "h": "d6e8a12ad3dace4f",
+   "s": 27996
+  },
+  {
+   "p": "assets/voices/lady_massai_n.mp3",
+   "h": "bee1ba8d6e1cddfb",
+   "s": 28519
+  },
+  {
+   "p": "assets/voices/lady_massai_s.mp3",
+   "h": "7786519031767739",
+   "s": 31914
+  },
+  {
+   "p": "assets/voices/massai_mix_deep_f.mp3",
+   "h": "356fe48b3f0bb15f",
+   "s": 23816
+  },
+  {
+   "p": "assets/voices/massai_mix_deep_n.mp3",
+   "h": "34b777711300ea42",
+   "s": 25123
+  },
+  {
+   "p": "assets/voices/massai_mix_deep_s.mp3",
+   "h": "526057eda07ee222",
+   "s": 24861
+  },
+  {
+   "p": "assets/voices/massai_mix_echo_f.mp3",
+   "h": "d93aeeee41b76168",
+   "s": 20943
+  },
+  {
+   "p": "assets/voices/massai_mix_echo_n.mp3",
+   "h": "cb9a5130363fc644",
+   "s": 23033
+  },
+  {
+   "p": "assets/voices/massai_mix_echo_s.mp3",
+   "h": "a13580aae2c646b0",
+   "s": 25645
+  },
+  {
+   "p": "assets/voices/massai_monster_f.mp3",
+   "h": "fa569bb3e69ab7dc",
+   "s": 21988
+  },
+  {
+   "p": "assets/voices/massai_monster_n.mp3",
+   "h": "eb34d3bd5cc81d6a",
+   "s": 22510
+  },
+  {
+   "p": "assets/voices/massai_monster_s.mp3",
+   "h": "b7f1786ac5af1b99",
+   "s": 23555
+  },
+  {
+   "p": "assets/voices/massai_music_mix_f.mp3",
+   "h": "5ebf22eedb74ace9",
+   "s": 26951
+  },
+  {
+   "p": "assets/voices/massai_music_mix_n.mp3",
+   "h": "f513e3ad8b59ac1c",
+   "s": 29041
+  },
+  {
+   "p": "assets/voices/massai_music_mix_s.mp3",
+   "h": "426cb16cf34aebdb",
+   "s": 31392
+  },
+  {
+   "p": "assets/voices/massai_robot_f.mp3",
+   "h": "bdb22b29b69e2a8c",
+   "s": 19376
+  },
+  {
+   "p": "assets/voices/massai_robot_n.mp3",
+   "h": "af7318a4aacfbae6",
+   "s": 19637
+  },
+  {
+   "p": "assets/voices/massai_robot_s.mp3",
+   "h": "0989a9556b04cfa8",
+   "s": 22510
+  },
+  {
    "p": "js/core.js",
-   "h": "c58db2467da27890",
+   "h": "db9d0273d00a329c",
    "s": 11011
   },
   {
    "p": "js/engine.js",
-   "h": "9c89de9068b45e43",
-   "s": 35789
+   "h": "8e712f8271172ec4",
+   "s": 46299
   },
   {
    "p": "js/skins.js",
-   "h": "9a11958206f788dd",
-   "s": 18989
+   "h": "c4f79ff0727f0845",
+   "s": 22629
   },
   {
    "p": "js/ui.js",
-   "h": "d6e179d49dcf4afe",
-   "s": 75360
+   "h": "9662fc765f9deee0",
+   "s": 102907
   },
   {
    "p": "version.json"

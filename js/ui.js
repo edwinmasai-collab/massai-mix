@@ -6,7 +6,7 @@ let NDECKS = Math.min(+LS.mx_decks || 2, MAX_DECKS());
 const PADMODE = [LS.mx_pm0 || "cue", LS.mx_pm1 || "cue", "cue", "cue"];
 const KN = {};          // knob values  key -> number
 const bufCache = new Map();
-const D = { lib: ["Maktaba", "Library"], addsongs: ["Ongeza nyimbo", "Add songs"], sfx: ["Sauti za DJ (SFX)", "DJ Sounds (SFX)"] };
+const D = { lib: ["Maktaba", "Library"], addsongs: ["Ongeza nyimbo", "Add songs"], sfx: ["Sauti za DJ (SFX)", "DJ Sounds (SFX)"], look: ["MWONEKANO", "LOOK"] };
 function applyLang() { document.documentElement.lang = LANG; document.querySelectorAll("[data-t]").forEach(e => { const v = D[e.dataset.t]; if (v) e.textContent = v[LANG === "en" ? 1 : 0]; }); $("hLang").textContent = LANG === "en" ? "EN" : "SW"; $("tapTxt").textContent = L("GUSA KUANZA", "TAP TO START"); $("introSkip").textContent = L("Ruka ›", "Skip ›"); $("byeT").textContent = L("Kwaheri! Asante kwa kutumia MASSAI MIX", "Goodbye! Thanks for using MASSAI MIX"); }
 const ICON = {
  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
@@ -22,7 +22,10 @@ function parseName(n) { const base = n.replace(/\.[^.]+$/, "").replace(/_/g, " "
 async function decodeBlob(blob) { Engine.init(); const ab = await blob.arrayBuffer(); return await new Promise((res, rej) => { const p = Engine.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
 async function getBuffer(id) {
  if (bufCache.has(id)) { const b = bufCache.get(id); bufCache.delete(id); bufCache.set(id, b); return b; }
- const blob = await DB.blob(id); if (!blob) throw new Error("missing"); const b = await decodeBlob(blob);
+ let blob = await DB.blob(id); const t = TR(id);
+ if (!blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); const r = await fetch(t.src); if (!r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
+ if (!blob) throw new Error("missing"); const b = await decodeBlob(blob);
+ if (t && !t.peaks) { t.peaks = Analyze.peaks(b, 1000); t.dur = b.duration; if (!t.rms) t.rms = Analyze.rms(b); DB.put("tracks", null, t).catch(() => {}); }
  bufCache.set(id, b); const keep = new Set(Engine.decks.map(d => d.track && d.track.id)); for (const k of bufCache.keys()) { if (bufCache.size <= 4) break; if (!keep.has(k)) bufCache.delete(k); }
  return b;
 }
@@ -31,17 +34,18 @@ async function importFiles(list, kind = "song", extra = {}) {
  let ok = 0;
  for (let i = 0; i < files.length; i++) { const f = files[i]; prog(L("Inaongeza ", "Adding ") + (i + 1) + "/" + files.length + ": " + f.name, i / files.length);
   try { const buf = await decodeBlob(f); const nm = parseName(f.name); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-   const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), peaks: Analyze.peaks(buf, 1000), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
+   const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), first: Analyze.lastFirst || 0, rms: Analyze.rms(buf), peaks: Analyze.peaks(buf, 1000), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
    await DB.addTrack(meta, f); bufCache.set(id, buf); ok++; } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
  }
  prog(); await refreshTracks(); renderLib(); if (MODE === "player") renderQueue(); if (ok) toast("✔ " + ok + L(" nyimbo zimeongezwa", " songs added"));
 }
 async function ensureDemos() {
- if (LS.mx_demos === "2") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
- for (let i = 0; i < Demos.length; i++) { const d = Demos[i]; if (TR(d.id) || gone.includes(d.id)) continue;
-  try { const r = await fetch("assets/demos/" + d.id + ".m4a"); if (!r.ok) throw 0; const blob = new Blob([await r.arrayBuffer()], { type: "audio/mp4" }); const buf = await decodeBlob(blob);
-   await DB.addTrack({ id: d.id, title: d.title, artist: d.artist, dur: buf.duration, bpm: d.bpm, peaks: Analyze.peaks(buf, 1000), added: i, size: blob.size, type: "audio/mp4", kind: "song", locked: true, demo: true, cues: [] }, blob); } catch (e) { return; } }
- LS.mx_demos = "2"; await refreshTracks();
+ if (LS.mx_demos === "3") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
+ for (const old of ["demo_singeli", "demo_bongo", "demo_amapiano", "demo_house"]) if (TR(old)) await DB.delTrack(old).catch(() => {});   // first beta demos replaced
+ let list = []; try { const r = await fetch("assets/demos/list.json"); if (r.ok) list = await r.json(); } catch (e) { return; }
+ for (let i = 0; i < list.length; i++) { const d = list[i]; if (TR(d.id) || gone.includes(d.id)) continue;
+  await DB.put("tracks", null, { id: d.id, title: d.name, artist: "MASSAI MIX", dur: d.dur, bpm: d.bpm, first: d.first || 0, rms: d.rms || 0, peaks: null, added: i - 100, size: 0, type: "audio/mpeg", kind: "song", locked: true, demo: true, cues: [], src: "assets/" + d.file }).catch(() => {}); }
+ LS.mx_demos = "3"; await refreshTracks();
 }
 async function loadToDeck(i, id) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
@@ -61,7 +65,7 @@ function faderPaint(el) { const key = el.dataset.fad, v = KN[key]; const h = el.
  el.style.setProperty("--p", h ? (n * 100) + "%" : ((bip ? n : 1 - n) * 100) + "%"); }
 function setParam(key, v) {
  KN[key] = v; const [p, d] = key.split("_"); const dk = Engine.decks[+d];
- if (p === "trim" && dk) dk.trim.gain.setTargetAtTime(Math.pow(v / 0.75, 2), Engine.ctx.currentTime, 0.02);
+ if (p === "trim" && dk) dk.trim.gain.setTargetAtTime(dk.autoGain * Math.pow(v / 0.75, 2), Engine.ctx.currentTime, 0.02);
  else if ((p === "high" || p === "mid" || p === "low") && dk) dk.eq(p, v);
  else if (p === "filt" && dk) dk.filter(v);
  else if (p === "vol" && dk) dk.fader.gain.setTargetAtTime(v * v * 1.15, Engine.ctx.currentTime, 0.01);
@@ -70,6 +74,9 @@ function setParam(key, v) {
  else if (p === "xf") Engine.setXF(v);
  else if (p === "master") Engine.master.gain.setTargetAtTime(v * 1.2, Engine.ctx.currentTime, 0.02);
  else if (p === "pvol") Engine.master.gain.setTargetAtTime(v * 1.2, Engine.ctx.currentTime, 0.02);
+ else if (p === "dropvol") { LS.mx_dropvol = v; Engine.dropBus.gain.setTargetAtTime(v * 1.2, Engine.ctx.currentTime, 0.02); }
+ else if (p === "instvol") { LS.mx_instvol = v; Engine.instBus.gain.setTargetAtTime(v, Engine.ctx.currentTime, 0.02); }
+ else if (p === "sfxvol") { LS.mx_sfxvol = v; }
 }
 function bindWidgets(root) {
  root.querySelectorAll("[data-knob]").forEach(el => { knobPaint(el); let y0, v0; const bip = el.dataset.bip === "1";
@@ -107,12 +114,12 @@ function deckHtml(i, cmp) {
 }
 function mixerHtml(n) {
  const ch = i => `<div class="ch deck" data-d="${i}" style="background:rgba(0,0,0,.35)"><div class="chn">${"ABCD"[i]}</div>${knob("trim_" + i, "TRIM", false, "sm")}<div class="kgap"></div>${knob("high_" + i, "HI", true, "sm")}<div class="kgap"></div>${knob("mid_" + i, "MID", true, "sm")}<div class="kgap"></div>${knob("low_" + i, "LOW", true, "sm")}<div class="kgap"></div>${knob("filt_" + i, "FILTER", true, "sm")}<div class="kgap"></div>
-  <div class="fadrow"><div class="vu"><i data-vu="${i}"></i></div>${fader("vol_" + i, "v", 0.85)}</div>${n > 2 ? `<div class="xa" data-xa="${i}">${["A", "T", "B"].map(s => `<button data-xs="${s}" data-d="${i}">${s}</button>`).join("")}</div>` : ""}</div>`;
+  <button class="lbtn pfl" data-act="pfl" data-d="${i}" title="PFL (headphones)">🎧</button><div class="fadrow"><div class="vu"><i data-vu="${i}"></i></div>${fader("vol_" + i, "v", 0.85)}</div>${n > 2 ? `<div class="xa" data-xa="${i}">${["A", "T", "B"].map(s => `<button data-xs="${s}" data-d="${i}">${s}</button>`).join("")}</div>` : ""}</div>`;
  return `<section class="unit mixer"><div class="screen"><canvas id="scr" width="900" height="300"></canvas><span class="mlbl">MASSAI MIX • WAVE</span></div>
   <div class="chans">${Array.from({ length: n }, (_, i) => ch(i)).join("")}</div>
   <div class="mmaster">${knob("master", "MASTER", false, "sm")}<div class="vu" style="height:46px"><i id="mvu"></i></div><div style="text-align:center"><div style="font-family:Orbitron;font-size:10px;color:var(--mu)">MASTER</div><b id="mbpm" style="font-family:Orbitron;font-size:16px;color:var(--acc)">---</b><div style="font-size:9px;color:var(--mu);font-family:Orbitron">BPM</div></div>
-   <button class="lbtn" data-act="xcurve">${Engine.xfCurve === "cut" ? "CUT" : "SMOOTH"}</button></div>
-  <div class="mbig"><button class="lbtn" data-act="automix" id="amBtn">AUTOMIX</button><button class="lbtn" data-act="singeli" id="sgBtn">SINGELI</button><button class="lbtn" data-sfx="horn">📯 HORN</button><button class="lbtn" data-sfx="siren">🚨 SIREN</button><button class="lbtn" data-sfx="tag">🎙 TAG</button></div>
+   <button class="lbtn" data-act="xcurve">${(Engine.xfCurve || "smooth").toUpperCase()}</button></div>
+  <div class="mbig"><button class="lbtn ${Auto.on ? "on" : ""}" data-act="automix" id="amBtn">AUTOMIX</button><button class="lbtn" data-act="amlist" title="Automix list">☰</button><button class="lbtn" data-act="singeli" id="sgBtn">SINGELI</button><button class="lbtn" data-sfx="horn">📯 HORN</button><button class="lbtn" data-sfx="siren">🚨 SIREN</button><button class="lbtn" data-act="drop">🎙 MASSAI MIX</button></div>
   ${n > 1 ? `<div class="xfwrap"><div class="xfl"><span>A</span><span>CROSSFADER</span><span>B</span></div>${fader("xf", "h", 0.5)}</div>` : ""}
   <div class="brand">MASSAI MIX<small>DJ PLAYER</small></div></section>`;
 }
@@ -175,7 +182,11 @@ function drawJog(i) {
  // position marker on LED ring
  g.fillStyle = "#fff"; g.beginPath(); g.arc(C + Math.cos(ang - Math.PI / 2) * 168, C + Math.sin(ang - Math.PI / 2) * 168, 5, 0, 7); g.fill();
  g.save(); g.translate(C, C); g.rotate(ang);
- if (style === "vinyl") {
+ if (style === "photo") {
+  const im = JOG_IMG.p && JOG_IMG.src === artPic() ? JOG_IMG.p : (JOG_IMG.src = artPic(), JOG_IMG.p = Object.assign(new Image(), { src: artPic() }));
+  g.fillStyle = "#0c0c0c"; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fill(); g.save(); g.beginPath(); g.arc(0, 0, 146, 0, 7); g.clip(); if (im.complete && im.naturalWidth) g.drawImage(im, -146, -146, 292, 292); g.restore();
+  g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1; for (let r = 40; r < 148; r += 9) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } g.fillStyle = "#111"; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill(); g.fillStyle = "#fff"; g.fillRect(-3, -148, 6, 20);
+ } else if (style === "vinyl") {
   g.fillStyle = "#0c0c0c"; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1; for (let r = 60; r < 148; r += 5) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
   g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 110, -2.6, -2.1); g.stroke();
   g.fillStyle = dc; g.beginPath(); g.arc(0, 0, 48, 0, 7); g.fill(); g.fillStyle = "#000"; g.font = "900 13px Orbitron"; g.textAlign = "center"; g.fillText("MASSAI", 0, -6); g.font = "700 11px Orbitron"; g.fillText("MIX", 0, 12);
@@ -230,13 +241,25 @@ let qIdx = +LS.mx_qidx || 0, REPEAT = LS.mx_repeat || "all", SHUFFLE = LS.mx_shu
 const queue = () => { const ids = Q.filter(id => TR(id)); return ids.length ? ids : TRACKS.filter(t => t.kind !== "sfx").map(t => t.id); };
 function saveQ() { LS.mx_queue = JSON.stringify(Q); LS.mx_qidx = qIdx; }
 const curDeck = () => Engine.decks[Auto.active];
-function nextIndex(dir = 1) { const q = queue(); if (!q.length) return -1; if (REPEAT === "one" && dir === 1 && !Auto._manual) return qIdx; if (SHUFFLE && q.length > 1) { let n; do { n = Math.floor(Math.random() * q.length); } while (n === qIdx); return n; } let n = qIdx + dir; if (n >= q.length) n = REPEAT === "off" ? -1 : 0; if (n < 0) n = dir < 0 ? q.length - 1 : -1; return n; }
-async function playIndex(n, fade) {
+const REPEATS = { all: ["Rudia orodha yote", "Repeat the whole list"], one: ["Rudia wimbo mmoja", "Repeat one song"], stop1: ["Simama baada ya wimbo huu", "Stop after this song"], off: ["Cheza orodha mara moja, kisha simama", "Play the list once, then stop"] };
+function nextIndex(dir = 1) { const q = queue(); if (!q.length) return -1; const auto = !Auto._manual;
+ if (auto && REPEAT === "one") return qIdx; if (auto && REPEAT === "stop1") return -1;
+ if (SHUFFLE && q.length > 1) { let n; do { n = Math.floor(Math.random() * q.length); } while (n === qIdx); return n; }
+ let n = qIdx + dir; if (n >= q.length) n = auto && REPEAT === "off" ? -1 : 0; if (n < 0) n = dir < 0 ? q.length - 1 : -1; return n; }
+// automatic move to the next song (used by AUTOMIX and the PLAYER)
+async function autoNext(fade) { const q = queue(); const n = nextIndex(1); if (n < 0) { if (REPEAT === "stop1") { toast("⏹ " + L("Imesimama baada ya wimbo", "Stopped after the song")); } return false; }
+ const nextId = q[n], cur = curDeck().track && curDeck().track.id;
+ if (LS.mx_amdel === "1" && cur && nextId !== cur) { if (!Q.length) Q = q.slice(); Q = Q.filter(x => x !== cur); saveQ(); }
+ const nq = queue(); const ni = Math.max(0, nq.indexOf(nextId)); if (LS.mx_tagmix !== "0") setTimeout(() => Clips.drop(), fade ? 1500 : 300);
+ await playIndex(ni, fade, true); if (MODE === "player") renderQueue(); else if ($("amList")) renderAmList(); return true; }
+async function playIndex(n, fade, auto) {
  const q = queue(); if (n < 0 || n >= q.length) return; Engine.init(); qIdx = n; saveQ();
  const from = curDeck(), to = Engine.decks[fade ? 1 - Auto.active : Auto.active];
  Engine.decks[0].xfSide = "A"; Engine.decks[1].xfSide = "B";
  await loadToDeck(to.i, q[n]);
- if (fade && from.playing) { to.fader.gain.value = 0.85 * 0.85 * 1.15; to.play(); Auto.xfading = { from, to, t0: performance.now(), dur: (+LS.mx_xfade || 8) * 1000 }; Auto.active = to.i; }
+ if (fade && from.playing) { to.fader.gain.value = 0.85 * 0.85 * 1.15;
+  if (auto && LS.mx_amsync === "1" && from.bpm && to.bpm) { const p = from.curBpm / to.bpm - 1; if (Math.abs(p) < 0.12) { to.pitchRange = Math.max(0.08, Math.abs(p) + 0.01); to.setPitch(p / to.pitchRange); } }
+  to.play(); Auto.xfading = { from, to, t0: performance.now(), dur: (+LS.mx_xfade || 8) * 1000 }; Auto.active = to.i; }
  else { if (from !== to) from.pause(); Auto.active = to.i; Engine.setXF(to.i === 0 ? 0 : 1); KN.xf = Engine.xf; to.play(); }
  Media.meta(); if (MODE === "player") { renderPlayerInfo(); renderQueue(); } else deckUI(to.i, true);
 }
@@ -244,36 +267,86 @@ function autoTick() {
  const x = Auto.xfading; if (x) { const k = Math.min(1, (performance.now() - x.t0) / x.dur); const v = x.to.i === 0 ? 1 - k : k; Engine.setXF(v); KN.xf = v; if (k >= 1) { x.from.pause(); Auto.xfading = null; } return; }
  if (!(MODE === "player" || Auto.on)) return; const d = curDeck(); if (!d.buf) return;
  const xf = +LS.mx_xfade || 8; const rem = d.duration - d.pos();
- if (d.playing && xf > 0 && rem <= xf && rem > 0.3 && !d._fadedFrom) { const n = nextIndex(1); if (n >= 0 && !(REPEAT === "one")) { d._fadedFrom = true; playIndex(n, true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); } }
- if (!d.playing && d.offset >= d.duration - 0.1 && !d._endHandled) { d._endHandled = true; const n = nextIndex(1); if (n >= 0) playIndex(n, false); setTimeout(() => d._endHandled = false, 1500); }
+ if (d.playing && xf > 0 && rem <= xf && rem > 0.3 && !d._fadedFrom && REPEAT !== "one" && REPEAT !== "stop1" && nextIndex(1) >= 0) { d._fadedFrom = true; autoNext(true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); }
+ if (!d.playing && d.offset >= d.duration - 0.1 && !d._endHandled) { d._endHandled = true; autoNext(false); setTimeout(() => d._endHandled = false, 1500); }
 }
 let SKIN = LS.mx_skin || "walkman";
 function vPlayer() {
  return `<div class="player"><div><div class="skins" id="skins">${SKINS.map(s => `<button data-skin="${s.k}" class="${SKIN === s.k ? "on" : ""}">${esc(s.n[LANG === "en" ? 1 : 0])}</button>`).join("")}</div><div class="stage" id="stage"></div></div>
  <div><div class="pinfo"><h2 id="pTitle">MASSAI MIX</h2><p id="pArtist">DJ PLAYER</p></div>
   <div class="seek"><canvas id="pSeek" width="900" height="110"></canvas><div class="t"><span id="pEl">0:00</span><span id="pBpm"></span><span id="pRem">0:00</span></div></div>
-  <div class="pctrl"><button class="cbtn ${SHUFFLE ? "on" : ""}" id="pShuf">${ICON.shuf}</button><button class="cbtn" id="pPrev">${ICON.prev}</button><button class="cbtn big" id="pPlay">${ICON.play}</button><button class="cbtn" id="pNext">${ICON.next}</button><button class="cbtn ${REPEAT !== "off" ? "on" : ""}" id="pRep" style="position:relative">${ICON.rep}<small>${REPEAT === "one" ? "1" : ""}</small></button></div>
-  <div class="prow"><span>🔊</span><div class="vol">${fader("pvol", "h", 0.75)}</div><select class="in" id="pXf" style="width:auto">${[0, 4, 8, 12, 16].map(s => `<option value="${s}" ${(+LS.mx_xfade || 8) === s ? "selected" : ""}>${s ? "⇄ " + s + "s" : L("Bila mchanganyiko", "No crossfade")}</option>`).join("")}</select><button class="btn sm ghost" id="pVis">✨ VISUAL</button><button class="btn sm ghost" id="pStop">⏹ ${L("Simama baada ya huu", "Stop after this")}</button></div>
-  <div class="queue"><h3>🎵 ${L("FOLENI", "QUEUE")} <span class="mu" id="qCount"></span><span class="grow"></span><button class="btn sm" id="qAdd">＋ ${L("Ongeza", "Add")}</button></h3><div class="ql" id="qList"></div></div></div></div>`;
+  <div class="pctrl"><button class="cbtn ${SHUFFLE ? "on" : ""}" id="pShuf">${ICON.shuf}</button><button class="cbtn" id="pPrev">${ICON.prev}</button><button class="cbtn big" id="pPlay">${ICON.play}</button><button class="cbtn" id="pNext">${ICON.next}</button><button class="cbtn ${REPEAT === "all" || REPEAT === "one" ? "on" : ""}" id="pRep" style="position:relative">${ICON.rep}<small>${REPEAT === "one" ? "1" : ""}</small></button></div>
+  <div class="prow"><span>🔊</span><div class="vol">${fader("pvol", "h", 0.75)}</div><select class="in" id="pXf" style="width:auto">${[0, 4, 8, 12, 16].map(s => `<option value="${s}" ${(+LS.mx_xfade || 8) === s ? "selected" : ""}>${s ? "⇄ " + s + "s" : L("Bila mchanganyiko", "No crossfade")}</option>`).join("")}</select><button class="btn sm ghost" id="pVis">✨ VISUAL</button></div>
+  <div class="prow" style="margin-top:8px"><select class="in" id="pMode" style="flex:1;min-width:200px">${Object.entries(REPEATS).map(([k, n]) => `<option value="${k}" ${REPEAT === k ? "selected" : ""}>↻ ${n[LANG === "en" ? 1 : 0]}</option>`).join("")}</select>
+   <label class="chk" style="margin:0"><input type="checkbox" id="pDel" ${LS.mx_amdel === "1" ? "checked" : ""}> ${L("Futa wimbo ukiisha", "Remove a song when done")}</label></div>
+  <div class="queue"><h3>🎵 ${L("FOLENI / AUTOMIX", "QUEUE / AUTOMIX")} <span class="mu" id="qCount"></span><span class="grow"></span><button class="btn sm ghost" id="qAll">⤓ ${L("Zote", "All")}</button><button class="btn sm ghost" id="qClr">🗑</button><button class="btn sm" id="qAdd">＋</button></h3><div class="ql" id="qList"></div></div></div></div>`;
 }
 function afterPlayer() {
- bindWidgets($("view")); Skin.render($("stage"), SKIN, curInfo());
+ bindWidgets($("view")); Skin.render($("stage"), SKIN, curInfo()); bindStage();
  $("skins").onclick = e => { const b = e.target.closest("[data-skin]"); if (!b) return; SKIN = LS.mx_skin = b.dataset.skin; document.querySelectorAll("[data-skin]").forEach(x => x.classList.toggle("on", x === b)); Skin.render($("stage"), SKIN, curInfo()); };
  $("pPlay").onclick = () => { Engine.init(); const d = curDeck(); if (!d.buf) { const q = queue(); if (q.length) playIndex(Math.min(qIdx, q.length - 1)); else openLib(); return; } d.toggle(); Media.state(); };
  $("pNext").onclick = () => { Auto._manual = true; const n = nextIndex(1); Auto._manual = false; if (n >= 0) playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); };
  $("pPrev").onclick = () => { const d = curDeck(); if (d.pos() > 4) return d.seek(0); Auto._manual = true; const n = nextIndex(-1); Auto._manual = false; if (n >= 0) playIndex(n); };
  $("pShuf").onclick = () => { SHUFFLE = !SHUFFLE; LS.mx_shuffle = SHUFFLE ? "1" : "0"; $("pShuf").classList.toggle("on", SHUFFLE); };
- $("pRep").onclick = () => { REPEAT = REPEAT === "all" ? "one" : REPEAT === "one" ? "off" : "all"; LS.mx_repeat = REPEAT; $("pRep").classList.toggle("on", REPEAT !== "off"); $("pRep").querySelector("small").textContent = REPEAT === "one" ? "1" : ""; toast("↻ " + { all: L("Rudia zote", "Repeat all"), one: L("Rudia huu mmoja", "Repeat one"), off: L("Bila kurudia (itasimama mwisho)", "No repeat (stops at the end)") }[REPEAT]); };
+ const setRep = m => { REPEAT = m; LS.mx_repeat = m; $("pRep").classList.toggle("on", m === "all" || m === "one"); $("pRep").querySelector("small").textContent = m === "one" ? "1" : ""; $("pMode").value = m; toast("↻ " + REPEATS[m][LANG === "en" ? 1 : 0]); };
+ $("pRep").onclick = () => setRep(REPEAT === "all" ? "one" : REPEAT === "one" ? "stop1" : REPEAT === "stop1" ? "off" : "all"); $("pMode").onchange = () => setRep($("pMode").value);
+ $("pDel").onchange = () => { LS.mx_amdel = $("pDel").checked ? "1" : "0"; };
+ $("qAll").onclick = () => { Q = TRACKS.map(t => t.id); saveQ(); renderQueue(); }; $("qClr").onclick = () => { if (confirm(L("Futa orodha yote ya kucheza? (nyimbo zinabaki maktaba)", "Clear the play list? (songs stay in the library)"))) { Q = curDeck().track ? [curDeck().track.id] : []; qIdx = 0; saveQ(); renderQueue(); } };
  $("pXf").onchange = () => LS.mx_xfade = $("pXf").value; $("pVis").onclick = () => Vis.open(); $("qAdd").onclick = () => openLib();
- $("pStop").onclick = () => { REPEAT = "off"; LS.mx_repeat = "off"; Q = queue().slice(0, qIdx + 1); saveQ(); renderQueue(); toast(L("Itasimama baada ya wimbo huu", "Will stop after this song")); };
+ 
  $("pSeek").onpointerdown = e => { const d = curDeck(); if (!d.buf) return; const r = e.target.getBoundingClientRect(); d.seek((e.clientX - r.left) / r.width * d.duration); };
  renderPlayerInfo(); renderQueue();
+}
+// real buttons on the cassette / turntables
+function bindStage() {
+ const st = $("stage"); if (!st) return; let hold = null, sc = null;
+ st.onpointerdown = e => { const el = e.target.closest("[data-pk]"); if (!el) return; Engine.init(); const k = el.dataset.pk, d = curDeck(); e.preventDefault();
+  const need = () => { if (!d.buf) { const q = queue(); if (q.length) playIndex(Math.min(qIdx, q.length - 1)); else openLib(); return true; } return false; };
+  if (k === "play") { if (!need() && !d.playing) d.play(); }
+  else if (k === "pause") { d.playing ? d.pause() : d.buf && d.play(); }
+  else if (k === "stop") { d.pause(); d.seek(0); }
+  else if (k === "rec") toggleRec();
+  else if (k === "arm" || k === "startstop") { if (!need()) { if (d.playing) (LS.mx_brakestop !== "0" && k === "startstop" ? d.brake(0.9) : d.pause()); else d.play(); } }
+  else if (k === "rpm") { d.rpm = (d.rpm || 1) > 1 ? 1 : 1.35; d.setRate(); toast(d.rpm > 1 ? "45 RPM" : "33⅓ RPM"); }
+  else if (k === "seek") { const r = el.getBoundingClientRect(); if (d.buf) d.seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d.duration); }
+  else if (k === "rew" || k === "ff") { if (!d.buf) return; const dir = k === "ff" ? 1 : -1; Skin.hold = k; hold = { t0: Date.now(), was: d.playing, dir }; if (d.playing) { d.pause(); } hold.iv = setInterval(() => d.seek(d.pos() + dir * 1.5), 90); st.setPointerCapture(e.pointerId); }
+  else if (k === "disc") { if (!d.buf) { need(); return; } const r = el.getBoundingClientRect(); sc = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, a: null, t: performance.now(), moved: 0, acc: 0 }; sc.a = Math.atan2(e.clientY - sc.cy, e.clientX - sc.cx); d.scratchBegin(); d._touch = true; st.setPointerCapture(e.pointerId); }
+ };
+ st.onpointermove = e => { if (!sc) return; const d = curDeck(); const a = Math.atan2(e.clientY - sc.cy, e.clientX - sc.cx); let da = a - sc.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; sc.a = a; sc.moved += Math.abs(da); sc.acc += da / (2 * Math.PI) * 1.8; const now = performance.now(), dt = (now - sc.t) / 1000; if (dt >= 0.018) { d.scratch(sc.acc, dt); sc.acc = 0; sc.t = now; } };
+ st.onpointerup = st.onpointercancel = () => { const d = curDeck();
+  if (hold) { clearInterval(hold.iv); if (Date.now() - hold.t0 < 260) d.seek(d.pos() + hold.dir * 8.5); if (hold.was) d.play(); hold = null; Skin.hold = null; }
+  if (sc) { const tap = sc.moved < 0.08; d._touch = false; if (tap) { d._wasPlaying = !d._wasPlaying; } d.scratchEnd(); sc = null; } };
 }
 function curInfo() { const d = curDeck(), t = d && d.track; return t ? { title: t.title, artist: t.artist } : { title: "MASSAI MIX", artist: PROFILE.dj || "DJ PLAYER" }; }
 function renderPlayerInfo() { if (!$("pTitle")) return; const i = curInfo(); $("pTitle").textContent = i.title; $("pArtist").textContent = i.artist || "—"; Skin.render($("stage"), SKIN, i); const d = curDeck(); $("pBpm").textContent = d.bpm ? d.curBpm.toFixed(0) + " BPM" : ""; }
 function renderQueue() { const el = $("qList"); if (!el) return; const q = queue(); $("qCount").textContent = q.length;
- el.innerHTML = q.length ? q.map((id, n) => { const t = TR(id); return t ? `<div class="tr-row ${n === qIdx && curDeck().track && curDeck().track.id === id ? "now" : ""}" data-qi="${n}"><div class="cv" style="background:${hashCol(t.title)}">${esc((t.title || "?")[0])}</div><div class="tt"><b>${t.locked ? "🔒 " : ""}${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}</small></div><div class="bpm">${t.bpm ? Math.round(t.bpm) + " BPM" : ""}</div></div>` : ""; }).join("") : `<div class="empty">${L("Hakuna nyimbo bado. Bonyeza ＋ Ongeza.", "No songs yet. Press ＋ Add.")}</div>`;
- el.querySelectorAll("[data-qi]").forEach(r => r.onclick = () => playIndex(+r.dataset.qi, curDeck().playing && (+LS.mx_xfade || 0) > 0)); }
+ el.innerHTML = q.length ? q.map((id, n) => { const t = TR(id); return t ? `<div class="tr-row ${n === qIdx && curDeck().track && curDeck().track.id === id ? "now" : ""}" data-qi="${n}"><div class="cv" style="background:${hashCol(t.title)}">${n === qIdx && curDeck().playing ? "▶" : esc((t.title || "?")[0])}</div><div class="tt"><b>${t.locked ? "🔒 " : ""}${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.bpm ? " • " + Math.round(t.bpm) + " BPM" : ""}</small></div>
+   <div class="ld"><button data-qm="up" title="▲">▲</button><button data-qm="dn" title="▼">▼</button><button data-qm="x" title="✕" style="color:#ff6b6b">✕</button></div></div>` : ""; }).join("") : `<div class="empty">${L("Hakuna nyimbo bado. Bonyeza ＋ Ongeza.", "No songs yet. Press ＋ Add.")}</div>`;
+ el.querySelectorAll("[data-qi]").forEach(r => r.onclick = e => { const n = +r.dataset.qi, m = e.target.closest("[data-qm]"); if (m) { e.stopPropagation(); return queueEdit(n, m.dataset.qm); } playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); }); }
+function queueEdit(n, how) { if (!Q.length) Q = queue().slice(); const cur = Q[qIdx];
+ if (how === "x") Q.splice(n, 1); else { const m = how === "up" ? n - 1 : n + 1; if (m < 0 || m >= Q.length) return; [Q[n], Q[m]] = [Q[m], Q[n]]; }
+ qIdx = Math.max(0, Q.indexOf(cur)); saveQ(); renderQueue(); if ($("amList")) renderAmList(); }
+
+// AUTOMIX panel (DJ mode and header): list + options
+function automixPanel() {
+ modal("⇄ AUTOMIX", `<div class="row"><button class="btn ${Auto.on ? "go" : ""}" id="amOn">${Auto.on ? "■ " + L("ZIMA AUTOMIX", "STOP AUTOMIX") : "▶ " + L("WASHA AUTOMIX", "START AUTOMIX")}</button>
+   <select class="in" id="amMode" style="width:auto">${Object.entries(REPEATS).map(([k, n]) => `<option value="${k}" ${REPEAT === k ? "selected" : ""}>↻ ${n[LANG === "en" ? 1 : 0]}</option>`).join("")}</select>
+   <select class="in" id="amXf" style="width:auto">${[0, 4, 8, 12, 16].map(x => `<option value="${x}" ${(+LS.mx_xfade || 8) === x ? "selected" : ""}>⇄ ${x ? x + "s" : L("bila", "none")}</option>`).join("")}</select></div>
+  <label class="chk"><input type="checkbox" id="amDel" ${LS.mx_amdel === "1" ? "checked" : ""}> ${L("Wimbo ukiisha kuchezwa na Automix, ujifute kwenye orodha", "When Automix finishes a song, remove it from the list")}</label>
+  <label class="chk"><input type="checkbox" id="amTag" ${LS.mx_tagmix !== "0" ? "checked" : ""}> ${L("Sauti ya MASSAI MIX kila wimbo mpya", "MASSAI MIX voice on every new song")}</label>
+  <label class="chk"><input type="checkbox" id="amSync" ${LS.mx_amsync === "1" ? "checked" : ""}> ${L("Linganisha BPM ya wimbo unaoingia", "Match the BPM of the incoming song")}</label>
+  <label class="chk"><input type="checkbox" id="amShuf" ${SHUFFLE ? "checked" : ""}> ${L("Changanya mpangilio (shuffle)", "Shuffle")}</label>
+  <div class="row" style="margin:8px 0"><b style="flex:1">${L("ORODHA", "LIST")} (<span id="amN"></span>)</b><button class="btn sm ghost" id="amAll">⤓ ${L("Ongeza zote", "Add all")}</button><button class="btn sm ghost" id="amAdd">＋ ${L("Kutoka maktaba", "From library")}</button><button class="btn sm ghost" id="amClr">🗑 ${L("Futa orodha", "Clear")}</button></div>
+  <div class="queue" style="margin:0"><div class="ql" id="amList" style="max-height:46vh"></div></div>`, true);
+ renderAmList();
+ $("amOn").onclick = () => { closeModal(); const b = document.querySelector('[data-act="automix"]'); if (b) b.click(); else { Auto.on = !Auto.on; if (Auto.on && !curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } };
+ $("amMode").onchange = () => { REPEAT = LS.mx_repeat = $("amMode").value; }; $("amXf").onchange = () => LS.mx_xfade = $("amXf").value;
+ $("amDel").onchange = () => LS.mx_amdel = $("amDel").checked ? "1" : "0"; $("amTag").onchange = () => LS.mx_tagmix = $("amTag").checked ? "1" : "0"; $("amSync").onchange = () => LS.mx_amsync = $("amSync").checked ? "1" : "0"; $("amShuf").onchange = () => { SHUFFLE = $("amShuf").checked; LS.mx_shuffle = SHUFFLE ? "1" : "0"; };
+ $("amAll").onclick = () => { Q = TRACKS.map(t => t.id); saveQ(); renderAmList(); }; $("amAdd").onclick = () => { closeModal(); openLib(); }; $("amClr").onclick = () => { Q = []; qIdx = 0; saveQ(); renderAmList(); };
+}
+function renderAmList() { const el = $("amList"); if (!el) return; const q = queue(); $("amN").textContent = q.length;
+ el.innerHTML = q.map((id, n) => { const t = TR(id); return t ? `<div class="tr-row ${n === qIdx ? "now" : ""}" data-ai="${n}"><div class="cv" style="background:${hashCol(t.title)}">${n + 1}</div><div class="tt"><b>${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.bpm ? " • " + Math.round(t.bpm) + " BPM" : ""}</small></div><div class="ld"><button data-qm="up">▲</button><button data-qm="dn">▼</button><button data-qm="x" style="color:#ff6b6b">✕</button></div></div>` : ""; }).join("") || `<div class="empty">—</div>`;
+ el.querySelectorAll("[data-ai]").forEach(r => r.onclick = e => { const n = +r.dataset.ai, m = e.target.closest("[data-qm]"); if (m) return queueEdit(n, m.dataset.qm); playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); renderAmList(); }); }
 
 // =================================================================== LIBRARY DRAWER
 let libTarget = null, libTab = "all";
@@ -285,7 +358,7 @@ function renderLib() {
  const list = TRACKS.filter(t => (libTab === "all" || (libTab === "demo" ? t.demo : libTab === "rec" ? t.kind === "rec" : t.kind === "song" && !t.demo)) && (!q || (t.title + " " + t.artist).toLowerCase().includes(q)));
  const nd = MODE === "dj" ? NDECKS : 2;
  $("libList").innerHTML = list.length ? list.map(t => `<div class="tr-row" draggable="${!IS_PHONE()}" data-tid="${t.id}"><div class="cv" style="background:${hashCol(t.title)}">${esc((t.title || "?")[0])}</div><div class="tt"><b>${t.locked ? '<span class="lk">🔒</span> ' : ""}${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.kind === "rec" ? " • REC" : ""}</small></div><div class="bpm">${t.bpm ? Math.round(t.bpm) + "<br>BPM" : ""}</div>
-   <div class="ld">${Array.from({ length: nd }, (_, i) => `<button data-ld="${i}" title="DECK ${"ABCD"[i]}">${"ABCD"[i]}</button>`).join("")}<button data-ld="p" title="Play">▶</button></div><button class="more" data-tm="${t.id}">⋯</button></div>`).join("")
+   <div class="ld">${Array.from({ length: nd }, (_, i) => `<button data-ld="${i}" title="DECK ${"ABCD"[i]}">${"ABCD"[i]}</button>`).join("")}<button data-ld="p" title="Play">▶</button><button data-ld="q" title="Automix">＋</button></div><button class="more" data-tm="${t.id}">⋯</button></div>`).join("")
   : `<div class="empty">🎵<br>${L("Hakuna nyimbo hapa. Bonyeza ＋ Ongeza nyimbo (au buruta faili ndani).", "No songs here. Press ＋ Add songs (or drag files in).")}</div>`;
 }
 $("libTabs").onclick = e => { const b = e.target.closest("[data-lt]"); if (b) { libTab = b.dataset.lt; renderLib(); } };
@@ -295,7 +368,7 @@ $("addDir").onchange = () => { importFiles($("addDir").files); $("addDir").value
 $("libList").onclick = async e => {
  const row = e.target.closest("[data-tid]"); if (!row) return; const id = row.dataset.tid; const ld = e.target.closest("[data-ld]"); const mo = e.target.closest("[data-tm]");
  if (mo) return trackMenu(id);
- if (ld) { if (ld.dataset.ld === "p") return playNow(id); await loadToDeck(+ld.dataset.ld, id); if (IS_PHONE()) closeLib(); return; }
+ if (ld) { if (ld.dataset.ld === "p") return playNow(id); if (ld.dataset.ld === "q") { if (!Q.length) Q = queue().slice(); if (!Q.includes(id)) Q.push(id); saveQ(); renderQueue(); renderAmList(); return toast("＋ " + L("Imeongezwa kwenye Automix: ", "Added to Automix: ") + TR(id).title); } await loadToDeck(+ld.dataset.ld, id); if (IS_PHONE()) closeLib(); return; }
  if (libTarget != null) { await loadToDeck(libTarget, id); closeLib(); return; }
  if (MODE === "player") playNow(id); else { const free = Engine.decks.slice(0, NDECKS).findIndex(d => !d.playing); await loadToDeck(free < 0 ? 0 : free, id); }
 };
@@ -316,28 +389,57 @@ function trackMenu(id) { const t = TR(id); if (!t) return;
 
 // =================================================================== SFX DRAWER
 let hiddenSfx = []; try { hiddenSfx = JSON.parse(LS.mx_hidesfx || "[]"); } catch (e) {}
-const sfxVisible = () => SFX.list.filter(s => !hiddenSfx.includes(s.k)).concat(SOUNDS.filter(s => s.kind === "user").map(s => ({ k: s.id, n: [s.name, s.name], c: "#64748b", user: true })));
+const sfxVisible = () => [{ k: "__drop", n: ["MASSAI MIX", "MASSAI MIX"], c: "#ffd54a" }].concat(SFX.list.filter(s => !hiddenSfx.includes(s.k) && ["horn", "siren", "rewind", "scratch", "laser", "bomb", "riser", "subdrop", "whistle", "waves", "police"].includes(s.k)), WAR.filter(w => !hiddenSfx.includes(w[0])).map(w => ({ k: "__war_" + w[0], n: [w[1], w[2]], c: "#9ca3af" })), SOUNDS.filter(s => s.kind === "user").map(s => ({ k: s.id, n: [s.name, s.name], c: "#64748b", user: true })));
+function playAny(k) { if (k === "__drop") return Clips.drop(); if (k.startsWith("__war_")) return Clips.war(k.slice(6)); SFX.play(k); }
 async function refreshSounds() { SOUNDS = await DB.all("sounds").catch(() => []); if (Engine.ctx) UserSounds.load(SOUNDS); }
 function renderSfx() {
- const djk = ["horn", "siren", "police", "rewind", "scratch", "laser", "bomb", "guns", "crowd", "waves", "riser", "subdrop", "whistle", "tag"];
- const pad = s => `<button class="sfx" data-play="${s.k}" style="--pc:${s.c}">${s.user ? "" : '<span class="lk">🔒</span>'}<span class="ed" data-sed="${s.k}">✎</span>${esc(s.n[LANG === "en" ? 1 : 0])}</button>`;
- const vis = sfxVisible();
- $("sfxBody").innerHTML = `<div class="row" style="padding:12px 12px 0"><label class="btn sm">＋ ${L("Ongeza sauti", "Add sound")}<input type="file" id="sfxIn" accept="audio/*" multiple hidden></label><button class="btn sm ghost" id="sfxRec">🎙 ${L("Rekodi sauti", "Record a sound")}</button><button class="btn sm ghost" id="sfxTag">🎙 ${L("DJ tag yako", "Your DJ tag")}${SOUNDS.some(s => s.kind === "tag") ? " ✔" : ""}</button><button class="btn sm ghost" id="sfxRestore">↺ ${L("Rudisha za awali", "Restore defaults")}</button></div>
-  <div class="row" style="padding:8px 12px 0"><span class="mu">${L("Sauti", "Volume")}</span><div style="flex:1">${fader("sfxvol", "h", +(LS.mx_sfxvol || 0.9))}</div></div>
-  <div class="sec">${L("SAUTI ZA DJ", "DJ SOUNDS")}</div><div class="sfxgrid">${vis.filter(s => djk.includes(s.k)).map(pad).join("")}</div>
-  <div class="sec">${L("ALA ZA MUZIKI", "INSTRUMENTS")}</div><div class="sfxgrid">${vis.filter(s => !djk.includes(s.k) && !s.user).map(pad).join("")}</div>
-  <div class="sec">${L("SAUTI ZAKO", "YOUR SOUNDS")}</div><div class="sfxgrid">${vis.filter(s => s.user).map(pad).join("") || `<div class="mu" style="grid-column:1/-1">${L("Hakuna bado - ongeza au rekodi.", "None yet - add or record.")}</div>`}</div>
-  <p class="note" style="margin:12px">🔒 ${L("Sauti za awali haziwezi kufutwa bila nenosiri.", "Default sounds cannot be removed without the password.")}</p>`;
+ const en = LANG === "en", hid = new Set(hiddenSfx), main = LS.mx_drop || "massai_mix_deep", spd = LS.mx_dropspeed || "n";
+ const X = (k, def) => `<span class="ed" data-sed="${esc(k)}" data-def="${def ? 1 : 0}">✕</span>`;
+ const vbtn = ([id, n], c) => `<button class="sfx ${main === id ? "main" : ""}" data-drop="${id}" style="--pc:${c}"><span class="lk">🔒</span>${X(id, 1)}${esc(n)}</button>`;
+ const fxDj = SFX.list.filter(x => ["horn", "siren", "police", "rewind", "scratch", "laser", "bomb", "riser", "subdrop", "whistle", "waves"].includes(x.k) && !hid.has(x.k));
+ const one = SFX.list.filter(x => ["ngoma", "conga", "clap", "piano", "organ", "guitar", "sax"].includes(x.k) && !hid.has(x.k));
+ const users = SOUNDS.filter(x => x.kind === "user");
+ $("sfxBody").innerHTML = `
+  <div class="row" style="padding:12px 12px 0"><button class="btn" data-act2="drop">🎙 MASSAI MIX</button><div class="tabs" id="spdSeg">${[["s", L("POLEPOLE", "SLOW")], ["n", L("KAWAIDA", "NORMAL")], ["f", L("HARAKA", "FAST")]].map(([k, n]) => `<button data-spd="${k}" class="${spd === k ? "on" : ""}">${n}</button>`).join("")}</div>
+   <span class="mu">${L("Shikilia sauti kuifanya kuu", "Hold a voice to make it the main one")}</span></div>
+  <div class="row" style="padding:8px 12px 0"><span class="mu" style="width:70px">${L("Sauti", "Voices")}</span><div style="flex:1">${fader("dropvol", "h", +(LS.mx_dropvol || 0.9))}</div><span class="mu" style="width:70px">SFX</span><div style="flex:1">${fader("sfxvol", "h", +(LS.mx_sfxvol || 0.9))}</div></div>
+  <div class="sec">🎙 ${L("SAUTI ZA MASSAI (IDENT)", "MASSAI VOICES (IDENT)")}</div><div class="sfxgrid">${VOICES.filter(v => !hid.has(v[0])).map(v => vbtn(v, "#ffd54a")).join("")}<button class="sfx ${main === "random" ? "main" : ""}" data-drop="random" style="--pc:#fff">🎲 ${L("YOYOTE", "RANDOM")}</button></div>
+  <div class="sec">💋 ${L("SAUTI YA KIKE (MAHABA)", "FEMALE VOICE (ROMANTIC)")}</div><div class="sfxgrid">${LADY.filter(v => !hid.has(v[0])).map(v => vbtn(v, "#f472b6")).join("")}</div>
+  <div class="sec">💥 ${L("VITA NA ACTION", "WAR & ACTION")}</div><div class="sfxgrid">${WAR.filter(w => !hid.has(w[0])).map(([id, sw, e]) => `<button class="sfx" data-war="${id}" style="--pc:#9ca3af"><span class="lk">🔒</span>${X(id, 1)}${esc(en ? e : sw)}</button>`).join("")}</div>
+  <div class="sec">🎚 DJ EFFECTS</div><div class="sfxgrid">${fxDj.map(x => `<button class="sfx" data-play="${x.k}" style="--pc:${x.c}"><span class="lk">🔒</span>${X(x.k, 1)}${esc(x.n[en ? 1 : 0])}</button>`).join("")}</div>
+  <div class="sec">🥁 ${L("ALA ZA MUZIKI - ZINAFUATA WIMBO UNAOCHEZA (BPM)", "INSTRUMENTS - FOLLOW THE PLAYING SONG (BPM)")}</div>
+  <div class="row" style="padding:6px 12px 0"><span class="mu">${L("Kiwango", "Level")}</span><div style="flex:1;min-width:120px">${fader("instvol", "h", +(LS.mx_instvol || 0.7))}</div>
+   <select class="in" id="instKey" style="width:auto">${KEYS.map((k, i) => `<option value="${i}" ${(+(LS.mx_key != null ? LS.mx_key : 9)) === i ? "selected" : ""}>${k}</option>`).join("")}</select>
+   <select class="in" id="instScale" style="width:auto"><option value="min" ${(LS.mx_scale || "min") === "min" ? "selected" : ""}>${L("Minor (huzuni/afro)", "Minor")}</option><option value="maj" ${LS.mx_scale === "maj" ? "selected" : ""}>${L("Major (furaha)", "Major")}</option></select>
+   <span class="mu" id="instClk"></span></div>
+  <div class="sfxgrid">${INST_LOOPS.map(([k, n, c]) => `<button class="sfx loop ${Inst.on.has(k) ? "hit" : ""}" data-inst="${k}" style="--pc:${c}">${esc(n[en ? 1 : 0])}<small style="position:absolute;top:6px;left:8px;font-size:9px">${Inst.on.has(k) ? "ON" : "OFF"}</small></button>`).join("")}<button class="sfx loop ${Inst.singeli ? "hit" : ""}" data-singeli="1" style="--pc:#ff2d46">🔥 SINGELI</button></div>
+  <div class="sec">${L("ALA - PIGO MOJA", "INSTRUMENTS - ONE SHOT")}</div><div class="sfxgrid">${one.map(x => `<button class="sfx" data-play="${x.k}" style="--pc:${x.c}"><span class="lk">🔒</span>${X(x.k, 1)}${esc(x.n[en ? 1 : 0])}</button>`).join("")}</div>
+  <div class="sec">👤 ${L("SAUTI ZAKO", "YOUR SOUNDS")}</div>
+  <div class="row" style="padding:6px 12px 0"><label class="btn sm">＋ ${L("Ongeza sauti", "Add sound")}<input type="file" id="sfxIn" accept="audio/*" multiple hidden></label><button class="btn sm ghost" id="sfxRec">🎙 ${L("Rekodi sauti", "Record a sound")}</button><button class="btn sm ghost" id="sfxTag">🎙 ${L("Rekodi DJ tag yako", "Record your DJ tag")}${SOUNDS.some(x => x.kind === "tag") ? " ✔" : ""}</button><button class="btn sm ghost" id="sfxRestore">↺ ${L("Rudisha zilizoondolewa", "Restore removed")}</button></div>
+  <div class="sfxgrid">${users.map(u => `<button class="sfx" data-play="${u.id}" style="--pc:#64748b">${X(u.id, 0)}${esc(u.name)}</button>`).join("") || `<div class="mu" style="grid-column:1/-1">${L("Hakuna bado - ongeza au rekodi.", "None yet - add or record.")}</div>`}
+   ${SOUNDS.some(x => x.kind === "tag") ? `<button class="sfx ${main === "__tag" ? "main" : ""}" data-drop="__tag" style="--pc:#ffd54a">${X("__tag", 0)}🎙 MY DJ TAG</button>` : ""}</div>
+  <p class="note" style="margin:12px">🔒 ${L("Sauti za awali zinaondolewa kwa nenosiri tu. Ala zikiwashwa zinapiga kwa kufuata BPM na mdundo wa wimbo unaocheza; bila wimbo zinafuata BPM ya Mipangilio.", "Default sounds can only be removed with the password. Switched-on instruments play on the BPM and beat of the playing song; with no song they follow the BPM in Settings.")}</p>`;
  bindWidgets($("sfxBody"));
  $("sfxIn").onchange = async () => { for (const f of $("sfxIn").files) { const id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); await DB.put("sounds", null, { id, name: f.name.replace(/\.[^.]+$/, "").slice(0, 18), kind: "user" }); await DB.put("blobs", id, f); } await refreshSounds(); await UserSounds.load(SOUNDS); renderSfx(); };
  $("sfxRec").onclick = () => recordSound("user"); $("sfxTag").onclick = () => recordSound("tag");
- $("sfxRestore").onclick = async () => { if (!hiddenSfx.length) return toast(L("Sauti zote za awali zipo", "All default sounds are there")); if (!(await askPw())) return; hiddenSfx = []; LS.mx_hidesfx = "[]"; renderSfx(); };
+ $("sfxRestore").onclick = async () => { if (!hiddenSfx.length) return toast(L("Hakuna sauti iliyoondolewa", "No removed sounds")); if (!(await askPw())) return; hiddenSfx = []; LS.mx_hidesfx = "[]"; renderSfx(); };
+ $("spdSeg").onclick = e => { const b = e.target.closest("[data-spd]"); if (!b) return; LS.mx_dropspeed = b.dataset.spd; renderSfx(); Clips.drop(); };
+ $("instKey").onchange = () => LS.mx_key = $("instKey").value; $("instScale").onchange = () => LS.mx_scale = $("instScale").value;
 }
-$("sfxBody").addEventListener("pointerdown", e => { if (e.target.closest("[data-sed]")) return; const b = e.target.closest("[data-play]"); if (!b) return; Engine.init(); SFX.play(b.dataset.play); b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 220); });
-$("sfxBody").addEventListener("click", async e => { const ed = e.target.closest("[data-sed]"); if (!ed) return; e.stopPropagation(); const k = ed.dataset.sed; const u = SOUNDS.find(s => s.id === k);
- modal("✎ " + L("Sauti", "Sound"), `<p>${esc(u ? u.name : (SFX.list.find(s => s.k === k) || { n: [k] }).n[LANG === "en" ? 1 : 0])}</p><div class="row end"><button class="btn ghost" data-close>${L("Funga", "Close")}</button><button class="btn" id="sdDel" style="background:#b91c1c">🗑 ${L("Ondoa", "Remove")}</button></div>`);
- $("sdDel").onclick = async () => { closeModal(); if (u) { await DB.del("sounds", k); await DB.del("blobs", k); delete UserSounds.buf[k]; await refreshSounds(); renderSfx(); return; }
-  if (!(await askPw(L("Sauti za awali zinaondolewa kwa nenosiri tu.", "Default sounds can only be removed with the password.")))) return; hiddenSfx.push(k); LS.mx_hidesfx = JSON.stringify(hiddenSfx); renderSfx(); }; });
+let _dropHold = null;
+$("sfxBody").addEventListener("pointerdown", e => { if (e.target.closest("[data-sed]")) return; Engine.init();
+ const d = e.target.closest("[data-drop]"); if (d) { _dropHold = setTimeout(() => { _dropHold = "long"; LS.mx_drop = d.dataset.drop; renderSfx(); toast("🎙 " + L("Sauti kuu: ", "Main voice: ") + d.textContent.replace(/[🔒✕]/g, "").trim()); }, 550); return; }
+ const w = e.target.closest("[data-war]"); if (w) { Clips.war(w.dataset.war); flash(w); return; }
+ const b = e.target.closest("[data-play]"); if (b) { SFX.play(b.dataset.play); flash(b); return; }
+ const ins = e.target.closest("[data-inst]"); if (ins) { const on = Inst.toggle(ins.dataset.inst); ins.classList.toggle("hit", on); ins.querySelector("small").textContent = on ? "ON" : "OFF"; return; }
+ if (e.target.closest("[data-singeli]")) { setSingeli(!Inst.singeli); return; }
+ if (e.target.closest('[data-act2="drop"]')) Clips.drop();
+});
+$("sfxBody").addEventListener("pointerup", e => { const d = e.target.closest("[data-drop]"); if (!d || e.target.closest("[data-sed]")) return; if (_dropHold === "long") { _dropHold = null; return; } clearTimeout(_dropHold); _dropHold = null; Clips.drop(d.dataset.drop); flash(d); });
+const flash = b => { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 220); };
+$("sfxBody").addEventListener("click", async e => { const ed = e.target.closest("[data-sed]"); if (!ed) return; e.stopPropagation(); const k = ed.dataset.sed, def = ed.dataset.def === "1";
+ if (!def) { if (!confirm(L("Futa sauti hii?", "Delete this sound?"))) return; await DB.del("sounds", k); await DB.del("blobs", k); delete UserSounds.buf[k]; if (LS.mx_drop === k) LS.mx_drop = "massai_mix_deep"; await refreshSounds(); renderSfx(); return; }
+ if (!(await askPw(L("Sauti za awali zinaondolewa kwa nenosiri tu.", "Default sounds can only be removed with the password.")))) return; hiddenSfx.push(k); LS.mx_hidesfx = JSON.stringify(hiddenSfx); if (LS.mx_drop === k) LS.mx_drop = "massai_mix_deep"; renderSfx(); toast(L("Imeondolewa - irudishe kwa 'Rudisha zilizoondolewa'", "Removed - bring it back with 'Restore removed'")); });
 async function recordSound(kind) {
  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return toast("✖ " + L("Kipaza sauti hakikupatikana", "Microphone not available")); }
  const mr = new MediaRecorder(st); const ch = []; mr.ondataavailable = e => ch.push(e.data); mr.start();
@@ -383,6 +485,7 @@ view.addEventListener("click", async e => {
  if (b.dataset.xs) { d.xfSide = b.dataset.xs; Engine.applyXF(); b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
  switch (b.dataset.act) {
   case "load": return openLib(i);
+  case "pfl": { if (!Engine.split) toast(L("Washa 'Split cue' kwenye Mipangilio ili kusikia PFL kwenye headphones", "Turn on 'Split cue' in Settings to hear PFL in headphones"), 4000); const on = d.pfl.gain.value < 0.5; d.pfl.gain.value = on ? 1 : 0; b.classList.toggle("on", on); return; }
   case "play": if (!d.buf) return openLib(i); d.toggle(); deckUI(i); Media.meta(); return;
   case "cue": d.cue(); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 250); deckUI(i); return;
   case "sync": { const m = Engine.decks.slice(0, NDECKS).find(x => x !== d && x.playing && x.bpm) || Engine.decks.slice(0, NDECKS).find(x => x !== d && x.bpm); if (!m || !d.sync(m)) return toast(L("Hakuna deki nyingine yenye BPM", "No other deck with a BPM")); KN["pitch_" + i] = d.pitch; render(); toast("SYNC " + "ABCD"[i] + " → " + "ABCD"[m.i] + " (" + m.curBpm.toFixed(1) + ")"); return; }
@@ -391,12 +494,18 @@ view.addEventListener("click", async e => {
   case "lhalf": d.halfLoop(0.5); return deckUI(i); case "ldbl": d.halfLoop(2); return deckUI(i);
   case "lin": d.loopIn(); return; case "lout": d.loopOut(); return deckUI(i); case "lexit": d.exitLoop(); return deckUI(i);
   case "brake": d.brake(); setTimeout(() => deckUI(i), 1500); return; case "spin": d.spinback(); setTimeout(() => deckUI(i), 1700); return;
-  case "xcurve": Engine.xfCurve = Engine.xfCurve === "cut" ? "smooth" : "cut"; LS.mx_xcurve = Engine.xfCurve; Engine.applyXF(); b.textContent = Engine.xfCurve === "cut" ? "CUT" : "SMOOTH"; return;
+  case "drop": Clips.drop(); return;
+  case "amlist": return automixPanel();
+  case "xcurve": { const cs = ["smooth", "full", "scratch"]; Engine.xfCurve = cs[(cs.indexOf(Engine.xfCurve) + 1) % 3]; LS.mx_xcurve = Engine.xfCurve; Engine.applyXF(); b.textContent = Engine.xfCurve.toUpperCase(); return; }
   case "automix": Auto.on = !Auto.on; b.classList.toggle("on", Auto.on); if (Auto.on) { Auto.active = Engine.decks[1].playing && !Engine.decks[0].playing ? 1 : 0; if (!curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } toast("AUTOMIX " + (Auto.on ? "ON" : "OFF")); return;
-  case "singeli": { const on = !b.classList.contains("on"); b.classList.toggle("on", on); for (let k = 0; k < NDECKS; k++) { const dk = Engine.decks[k]; dk.eq("low", on ? 0.45 : 0); KN["low_" + k] = on ? 0.45 : 0; if (on && dk.bpm) { const target = 168; let p = target / dk.bpm - 1; if (Math.abs(p) > 0.5) p = 0.08; dk.pitchRange = Math.min(0.5, Math.max(0.08, Math.abs(p) * 1.2)); dk.setPitch(Math.max(-1, Math.min(1, p / dk.pitchRange))); KN["pitch_" + k] = dk.pitch; } else if (!on) { dk.setPitch(0); KN["pitch_" + k] = 0; } }
-   render(); document.getElementById("sgBtn") && document.getElementById("sgBtn").classList.toggle("on", on); if (on) SFX.play("horn"); toast(on ? "🔥 SINGELI MODE" : "SINGELI OFF"); return; }
+  case "singeli": setSingeli(!Inst.singeli); return;
  }
 });
+function setSingeli(on) { Engine.init(); Inst.singeli = on; Inst.run(); const boost = (+(LS.mx_singboost != null ? LS.mx_singboost : 15)) / 100;
+ for (let k = 0; k < 4; k++) { const dk = Engine.decks[k]; if (on) { dk._preSing = dk.pitch; dk.pitchRange = Math.max(dk.pitchRange, Math.min(0.5, boost * 1.1 + 0.01)); dk.setPitch(Math.min(1, boost / dk.pitchRange)); KN["pitch_" + k] = dk.pitch; } else if (dk._preSing != null) { dk.setPitch(dk._preSing); KN["pitch_" + k] = dk.pitch; dk._preSing = null; } }
+ document.querySelectorAll("#sgBtn,[data-singeli]").forEach(b => b.classList.toggle("on", on)); if (on && LS.mx_singtag !== "0") Clips.drop("dj_massai_singeli");
+ if (MODE === "dj") { for (let k = 0; k < NDECKS; k++) { const f = document.querySelector(`[data-fad="pitch_${k}"]`); if (f) faderPaint(f); setParam("pitch_" + k, Engine.decks[k].pitch); } }
+ toast(on ? "🔥 SINGELI: " + L("mdundo wa singeli unafuata wimbo", "singeli rhythm follows the song") : "SINGELI OFF"); }
 // pads + hold buttons (pointer down/up for momentary actions)
 view.addEventListener("pointerdown", e => {
  const p = e.target.closest("[data-pad]"), h = e.target.closest("[data-hold]"); if (!p && !h) return; Engine.init(); const i = +(p || h).dataset.d, d = Engine.decks[i];
@@ -406,7 +515,7 @@ view.addEventListener("pointerdown", e => {
   const up = () => { clearTimeout(lp); removeEventListener("pointerup", up); if (p._del) { p._del = false; return; } const r = d.hotCue(n); if (r === "set") saveCues(d); padsUI(i); deckUI(i); }; addEventListener("pointerup", up); }
  else if (m === "loop") { d.autoLoop(LOOPS[n]); padsUI(i); deckUI(i); }
  else if (m === "roll") { d.rollStart(ROLLS[n]); p.classList.add("lit"); const up = () => { d.rollEnd(); p.classList.remove("lit"); removeEventListener("pointerup", up); }; addEventListener("pointerup", up); }
- else if (m === "sampler") { const s = sfxVisible()[n]; if (s) SFX.play(s.k); p.classList.add("lit"); setTimeout(() => p.classList.remove("lit"), 200); }
+ else if (m === "sampler") { const s = sfxVisible()[n]; if (s) playAny(s.k); p.classList.add("lit"); setTimeout(() => p.classList.remove("lit"), 200); }
  else { const f = FXP[n][0];
   if (["echo", "reverb", "flanger"].includes(f)) { d.setFx(f, d.fx[f] ? 0 : 0.7); padsUI(i); deckUI(i); }
   else if (f === "stutter") { d.stutter(true); p.classList.add("lit"); const up = () => { d.stutter(false); p.classList.remove("lit"); removeEventListener("pointerup", up); }; addEventListener("pointerup", up); }
@@ -454,10 +563,60 @@ async function toggleRec() { Engine.init();
   const f = new File([b], name + ".webm", { type: b.type }); await importFiles([f], "rec", { artist: PROFILE.dj || "MASSAI MIX" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name + (b.type.includes("mp4") ? ".m4a" : ".webm"); document.body.appendChild(a); a.click(); a.remove(); return; }
  if (!Engine.startRec()) return toast(L("Kurekodi hakuwezekani kwenye kifaa hiki", "Recording is not possible on this device"));
- recBtns().forEach(b => b.classList.add("on")); recTimer = setInterval(() => { $("recT").textContent = fmtT((Date.now() - Engine.recStart) / 1000); }, 500); toast("🔴 " + L("Inarekodi mix yako...", "Recording your mix...")); }
+ if (LS.mx_tagrec !== "0") setTimeout(() => Clips.drop(), 300); recBtns().forEach(b => b.classList.add("on")); recTimer = setInterval(() => { $("recT").textContent = fmtT((Date.now() - Engine.recStart) / 1000); }, 500); toast("🔴 " + L("Inarekodi mix yako...", "Recording your mix...")); }
 $("hRec").onclick = $("bRec").onclick = toggleRec;
 $("hMe").onclick = () => profileEdit(); $("hSet").onclick = () => settings(); $("hExit").onclick = () => exitApp();
+$("hLook").onclick = () => lookPanel(); $("hAm").onclick = () => automixPanel();
+function toggleFull() { const on = !document.fullscreenElement && !document.documentElement.classList.contains("full");
+ try { if (window.MassaiAndroid && MassaiAndroid.fullscreen) MassaiAndroid.fullscreen(on); } catch (e) {}
+ try { if (on) (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement).catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+ document.documentElement.classList.toggle("full", on); $("hFull").classList.toggle("on", on); }
+$("hFull").onclick = toggleFull; if ($("bFull")) $("bFull").onclick = toggleFull;
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !(window.MassaiAndroid && MassaiAndroid.fullscreen)) { document.documentElement.classList.remove("full"); $("hFull").classList.remove("on"); } });
+setInterval(() => { const d = new Date(), c = $("clk"); if (c) c.innerHTML = `${p2(d.getHours())}<i>:</i>${p2(d.getMinutes())}<small>${p2(d.getSeconds())}</small>`; }, 1000);
+// MASSAI MIX voice every N minutes while music plays
+let _tagLast = Date.now(); setInterval(() => { const n = +LS.mx_autotag || 0; if (!n || !Engine.ctx) return; if (!Engine.decks.some(d => d.playing)) { _tagLast = Date.now(); return; } if (Date.now() - _tagLast > n * 60000) { _tagLast = Date.now(); Clips.drop(); } }, 1000);
 function paintMe() { $("meImg").src = photoURL; $("meName").textContent = PROFILE.dj || "DJ"; }
+
+// =================================================================== LOOK (MWONEKANO)
+const PICS = ["dj1", "dj2", "dj3", "dj4", "dj5", "dj6"];
+let userBg = null;
+function applyBg() { const el = $("bgl"); const k = LS.mx_bg || "none"; const u = k === "user" ? userBg : PICS.includes(k) ? "assets/pics/" + k + ".jpg" : "";
+ el.style.backgroundImage = u ? `url("${u}")` : "none"; el.style.setProperty("--dark", u ? (LS.mx_bgdark != null ? LS.mx_bgdark : 0.55) : 1); document.documentElement.classList.toggle("hasbg", !!u); }
+function applyLayout() { const l = LS.mx_layout || "auto"; const land = l === "land" || (l === "auto" && innerWidth > innerHeight && IS_PHONE()); document.documentElement.classList.toggle("land", land); }
+addEventListener("resize", () => { clearTimeout(applyLayout._t); applyLayout._t = setTimeout(() => { const was = document.documentElement.classList.contains("land"); applyLayout(); if (was !== document.documentElement.classList.contains("land") && MODE === "dj") render(); }, 200); });
+function lookPanel() {
+ const th = [["red", "MASSAI RED", "#ff2d46"], ["blue", "NEON BLUE", "#2f9bff"], ["gold", "GOLD", "#f5c542"], ["orange", "ORANGE GLASS", "#ff7a00"]];
+ const info = curInfo();
+ modal("🎨 " + L("MWONEKANO", "LOOK"), `
+  <label class="fl">${L("MWONEKANO WA PLAYER (KASETI / SANTURI)", "PLAYER LOOK (CASSETTE / TURNTABLE)")}</label>
+  <div class="lookgrid">${SKINS.map(k => `<button class="lk ${SKIN === k.k ? "on" : ""}" data-lk="${k.k}"><span class="lkp" data-prev="${k.k}"></span><b>${esc(k.n[LANG === "en" ? 1 : 0])}</b></button>`).join("")}</div>
+  <label class="fl">${L("JOG WHEEL YA DJ", "DJ JOG WHEEL")}</label>
+  <div class="row">${[["cdj", L("CDJ (fedha)", "CDJ (silver)")], ["vinyl", L("Santuri (vinyl)", "Vinyl")], ["photo", L("Picha yako kwenye santuri", "Your picture on the platter")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_jog || "cdj") === k ? "" : "ghost"}" data-jog="${k}">${n}</button>`).join("")}</div>
+  <label class="fl">${L("MPANGILIO WA SIMU", "PHONE LAYOUT")}</label>
+  <div class="row">${[["auto", L("OTOMATIKI", "AUTO")], ["port", L("WIMA", "PORTRAIT")], ["land", L("KULAZA (deki pembeni, mixer katikati)", "LANDSCAPE (decks at the sides, mixer in the middle)")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_layout || "auto") === k ? "" : "ghost"}" data-lay="${k}">${n}</button>`).join("")}</div>
+  <label class="fl">${L("PICHA YA NYUMA (BACKGROUND)", "BACKGROUND PICTURE")}</label>
+  <div class="picgrid"><button class="${(LS.mx_bg || "none") === "none" ? "on" : ""}" data-bgk="none">${L("Hakuna", "None")}</button>${PICS.map(k => `<button class="${LS.mx_bg === k ? "on" : ""}" data-bgk="${k}"><img src="assets/pics/${k}_sq.jpg" alt=""></button>`).join("")}${userBg ? `<button class="${LS.mx_bg === "user" ? "on" : ""}" data-bgk="user"><img src="${userBg}" alt=""></button>` : ""}<label class="upl">＋<br>${L("Picha yako", "Your picture")}<input type="file" id="bgIn" accept="image/*" hidden></label></div>
+  <div class="row"><span class="mu">${L("Giza", "Darkness")}</span><input type="range" id="bgDark" min="0" max="0.9" step="0.05" value="${LS.mx_bgdark != null ? LS.mx_bgdark : 0.55}" style="flex:1"></div>
+  <label class="fl">${L("PICHA YA MSANII (KASETI, SANTURI NA JOG)", "ARTIST PICTURE (CASSETTE, RECORDS AND JOG)")}</label>
+  <div class="picgrid">${PICS.map(k => `<button class="${(LS.mx_art || "dj6") === k ? "on" : ""}" data-art="${k}"><img src="assets/pics/${k}_sq.jpg" alt=""></button>`).join("")}<button class="${LS.mx_art === "photo" ? "on" : ""}" data-art="photo"><img src="${photoURL}" alt=""><small>${L("Profaili", "Profile")}</small></button></div>
+  <label class="chk"><input type="checkbox" id="lkLabel" ${LS.mx_label !== "0" ? "checked" : ""}> ${L("Picha izunguke katikati ya santuri inapocheza", "Show the picture spinning in the middle of the record")}</label>
+  <label class="fl">${L("RANGI", "COLOURS")}</label><div class="thgrid">${th.map(([k, n, c]) => `<button class="thb ${document.documentElement.dataset.theme === k ? "on" : ""}" data-th="${k}" style="background:linear-gradient(160deg,#111 40%,${c})">${n}</button>`).join("")}</div>
+  <div class="row end" style="margin-top:12px"><button class="btn" data-close>OK</button></div>`, true);
+ document.querySelectorAll("[data-prev]").forEach(sp => { const tmp = document.createElement("div"); Skin.render(tmp, sp.dataset.prev, info); sp.innerHTML = tmp.innerHTML; });
+ Skin.render($("stage") || document.createElement("div"), SKIN, info); if ($("stage")) bindStage();
+ const B = $("modB");
+ B.onclick = async e => { const b = e.target.closest("button,[data-bgk]"); if (!b) return;
+  if (b.dataset.lk) { SKIN = LS.mx_skin = b.dataset.lk; if (MODE !== "player") setMode("player"); else render(); return lookPanel(); }
+  if (b.dataset.jog) { LS.mx_jog = b.dataset.jog; return lookPanel(); }
+  if (b.dataset.lay) { LS.mx_layout = b.dataset.lay; applyLayout(); render(); return lookPanel(); }
+  if (b.dataset.bgk) { LS.mx_bg = b.dataset.bgk; applyBg(); return lookPanel(); }
+  if (b.dataset.art) { LS.mx_art = b.dataset.art; JOG_IMG.p = null; render(); return lookPanel(); }
+  if (b.dataset.th) { document.documentElement.dataset.theme = LS.mx_theme = b.dataset.th; return lookPanel(); } };
+ $("bgDark").oninput = () => { LS.mx_bgdark = $("bgDark").value; applyBg(); };
+ $("lkLabel").onchange = () => { LS.mx_label = $("lkLabel").checked ? "1" : "0"; render(); };
+ $("bgIn").onchange = async () => { const f = $("bgIn").files[0]; if (!f) return; const bm = await createImageBitmap(f); const sc = Math.min(1, 1400 / Math.max(bm.width, bm.height)); const c = document.createElement("canvas"); c.width = bm.width * sc; c.height = bm.height * sc; c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height); const bl = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85)); await DB.put("kv", "__bg__", bl); userBg = URL.createObjectURL(bl); LS.mx_bg = "user"; applyBg(); lookPanel(); };
+}
 
 // =================================================================== PROFILE / SETTINGS / ABOUT
 function profileEdit() { let newPh;
@@ -471,26 +630,43 @@ function profileEdit() { let newPh;
  $("pfSave").onclick = async () => { Object.assign(PROFILE, { dj: $("pfDj").value.trim() || "DJ MASSAI", name: $("pfN").value.trim(), city: $("pfCi").value.trim(), slogan: $("pfS").value.trim() }); if (newPh) photoURL = URL.createObjectURL(newPh); else if (newPh === null) photoURL = "assets/icon-192.png"; await saveProfile(newPh); paintMe(); closeModal(); render(); toast("✔ " + L("Profaili imehifadhiwa", "Profile saved")); };
 }
 function settings() {
- const th = [["red", "MASSAI RED", "#ff2d46"], ["blue", "NEON BLUE", "#2f9bff"], ["gold", "GOLD", "#f5c542"], ["orange", "ORANGE GLASS", "#ff7a00"]];
- modal("⚙ " + L("Mipangilio", "Settings"), `<label class="fl">${L("MWONEKANO (RANGI)", "LOOK (COLOUR)")}</label><div class="thgrid">${th.map(([k, n, c]) => `<button class="thb ${document.documentElement.dataset.theme === k ? "on" : ""}" data-th="${k}" style="background:linear-gradient(160deg,#111 40%,${c})">${n}</button>`).join("")}</div>
-  <div class="grid2"><div><label class="fl">${L("LUGHA", "LANGUAGE")}</label><select class="in" id="sLang"><option value="sw">Kiswahili</option><option value="en">English</option></select></div>
-  <div><label class="fl">${L("IDADI YA DEKI", "NUMBER OF DECKS")}</label><select class="in" id="sDecks">${Array.from({ length: MAX_DECKS() }, (_, k) => `<option ${NDECKS === k + 1 ? "selected" : ""}>${k + 1}</option>`).join("")}</select></div>
-  <div><label class="fl">JOG WHEEL</label><select class="in" id="sJog"><option value="cdj">${L("CDJ (fedha)", "CDJ (silver)")}</option><option value="vinyl">${L("Santuri (vinyl)", "Vinyl record")}</option></select></div>
-  <div><label class="fl">AUTOMIX ⇄</label><select class="in" id="sXf">${[0, 4, 8, 12, 16].map(s => `<option value="${s}">${s ? s + " " + L("sekunde", "seconds") : L("Bila mchanganyiko", "No crossfade")}</option>`).join("")}</select></div></div>
-  <label class="chk"><input type="checkbox" id="sDuck" ${LS.mx_duck !== "0" ? "checked" : ""}> ${L("Punguza muziki ninapoongea kwenye kipaza sauti", "Lower the music while I talk on the mic")}</label>
-  <label class="chk"><input type="checkbox" id="sEcho" ${LS.mx_micecho === "1" ? "checked" : ""}> ${L("Mwangwi (echo) kwenye kipaza sauti", "Echo on the microphone")}</label>
-  <label class="chk"><input type="checkbox" id="sSpin" ${LS.mx_spinplay !== "0" ? "checked" : ""}> ${L("Baada ya SPINBACK wimbo uendelee", "Continue playing after SPINBACK")}</label>
+ const sel = (id, opts, cur) => `<select class="in" id="${id}">${opts.map(([v, n]) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+ const chk = (id, key, def, lab) => `<label class="chk"><input type="checkbox" data-ls="${key}" data-def="${def}" ${(LS[key] != null ? LS[key] === "1" : def === "1") ? "checked" : ""}> ${lab}</label>`;
+ modal("⚙ " + L("Mipangilio", "Settings"), `<div class="grid2">
+  <div><label class="fl">${L("LUGHA", "LANGUAGE")}</label>${sel("sLang", [["sw", "Kiswahili"], ["en", "English"]], LANG)}</div>
+  <div><label class="fl">${L("IDADI YA DEKI", "NUMBER OF DECKS")}</label>${sel("sDecks", Array.from({ length: MAX_DECKS() }, (_, k) => [k + 1, k + 1]), NDECKS)}</div>
+  <div><label class="fl">${L("AINA YA CROSSFADER", "CROSSFADER CURVE")}</label>${sel("sXc", [["smooth", L("Constant power", "Constant power")], ["full", L("Laini (zote kamili katikati)", "Smooth (both full in the middle)")], ["scratch", L("Scratch (kali)", "Scratch (sharp)")]], Engine.xfCurve || "smooth")}</div>
+  <div><label class="fl">${L("MUDA WA KUCHANGANYA AUTOMIX", "AUTOMIX BLEND TIME")}</label>${sel("sXf", [0, 4, 8, 12, 16].map(x => [x, x ? x + " " + L("sek", "sec") : L("Bila", "None")]), +LS.mx_xfade || 8)}</div>
+  <div><label class="fl">${L("RUSHA MASSAI MIX YENYEWE KILA…", "FIRE MASSAI MIX BY ITSELF EVERY…")}</label>${sel("sAt", [[0, L("Zima", "Off")], [2, "2 min"], [3, "3 min"], [5, "5 min"], [10, "10 min"]], +LS.mx_autotag || 0)}</div>
+  <div><label class="fl">${L("KASI YA ZIADA YA SINGELI", "SINGELI EXTRA SPEED")}</label>${sel("sSb", [[0, "0%"], [10, "+10%"], [15, "+15%"], [20, "+20%"], [30, "+30%"]], LS.mx_singboost != null ? LS.mx_singboost : 15)}</div>
+  <div><label class="fl">${L("BPM YA ALA (BILA WIMBO)", "INSTRUMENT BPM (NO SONG)")}</label><input class="in" type="number" id="sIb" min="60" max="220" value="${+(LS.mx_instbpm || 120)}"></div>
+  <div><label class="fl">${L("MWANGWI WA KIPAZA SAUTI", "MICROPHONE ECHO")}</label>${sel("sMe", [["0", L("Zima", "Off")], ["1", L("Washa", "On")]], LS.mx_micecho === "1" ? "1" : "0")}</div></div>
+  ${chk("sx_intro", "mx_introvoice", "1", L("Sauti ya MASSAI MIX app ikifunguliwa", "MASSAI MIX voice when the app opens"))}
+  ${chk("sx_tagmix", "mx_tagmix", "1", L("MASSAI MIX kila wimbo mpya (Automix)", "MASSAI MIX on every new song (Automix)"))}
+  ${chk("sx_tagrec", "mx_tagrec", "1", L("MASSAI MIX mwanzo wa kila rekodi", "MASSAI MIX at the start of each recording"))}
+  ${chk("sx_singtag", "mx_singtag", "1", L("Tag ya DJ MASSAI ukiwasha SINGELI", "DJ MASSAI tag when SINGELI starts"))}
+  ${chk("sx_dropduck", "mx_dropduck", "1", L("Punguza muziki sauti ya MASSAI ikilia (ducking)", "Lower the music while a MASSAI voice plays (ducking)"))}
+  ${chk("sx_duck", "mx_duck", "1", L("Punguza muziki ninapoongea kwenye kipaza sauti", "Lower the music while I talk on the mic"))}
+  ${chk("sx_vinyl", "mx_vinyl0", "1", L("Vinyl mode (jog inafanya scratch)", "Vinyl mode (jog scratches)"))}
+  ${chk("sx_snap", "mx_snap", "1", L("CUE ishike kwenye beat", "Snap CUE to the beat"))}
+  ${chk("sx_ag", "mx_autogain", "1", L("Sawazisha sauti ya nyimbo (auto gain)", "Even out song loudness (auto gain)"))}
+  ${chk("sx_amsync", "mx_amsync", "0", L("Automix ilinganishe BPM", "Automix matches BPM"))}
+  ${chk("sx_amdel", "mx_amdel", "0", L("Automix: wimbo ukiisha ujifute kwenye orodha", "Automix: remove a song from the list when it ends"))}
+  ${chk("sx_spin", "mx_spinplay", "1", L("Baada ya SPINBACK wimbo uendelee", "Continue playing after SPINBACK"))}
+  ${chk("sx_split", "mx_split", "0", L("Split cue (headphones): kushoto mix, kulia PFL 🎧", "Split cue (headphones): left = mix, right = PFL 🎧"))}
+  ${chk("sx_upd", "mx_updauto", "1", L("Angalia maboresho yenyewe nikiwa mtandaoni", "Check for updates automatically when online"))}
   <label class="fl">${L("NENOSIRI (SAUTI ZA AWALI NA DEMO)", "PASSWORD (DEFAULT SOUNDS & DEMOS)")}</label><div class="row"><input class="in" type="password" id="sPwO" placeholder="${L("La sasa", "Current")}" style="flex:1"><input class="in" type="password" id="sPwN" placeholder="${L("Jipya", "New")}" style="flex:1"><button class="btn sm" id="sPw">${L("Badili", "Change")}</button></div>
-  <label class="fl">${L("MABORESHO", "UPDATES")}</label><div class="row"><span>v${APP_VER}</span><button class="btn sm go" id="sUpd">⟳ ${L("POKEA MABORESHO", "RECEIVE UPDATES")}</button><button class="btn sm ghost" id="sAbout">ℹ ${L("Kuhusu", "About")}</button></div>
-  <p class="mu" id="sStore"></p><div class="row end"><button class="btn" data-close>OK</button></div>`);
- $("sLang").value = LANG; $("sJog").value = LS.mx_jog || "cdj"; $("sXf").value = String(+LS.mx_xfade || 8);
- document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => { document.documentElement.dataset.theme = LS.mx_theme = b.dataset.th; document.querySelectorAll("[data-th]").forEach(x => x.classList.toggle("on", x === b)); });
- $("sLang").onchange = () => { LANG = LS.mx_lang = $("sLang").value; applyLang(); renderDeckSel(); render(); };
- $("sDecks").onchange = () => setDecks(+$("sDecks").value); $("sJog").onchange = () => LS.mx_jog = $("sJog").value; $("sXf").onchange = () => LS.mx_xfade = $("sXf").value;
- $("sDuck").onchange = () => LS.mx_duck = $("sDuck").checked ? "1" : "0"; $("sEcho").onchange = () => { LS.mx_micecho = $("sEcho").checked ? "1" : "0"; Engine.micEcho($("sEcho").checked); }; $("sSpin").onchange = () => LS.mx_spinplay = $("sSpin").checked ? "1" : "0";
+  <label class="fl">${L("MABORESHO", "UPDATES")}</label><div class="row"><span>v${APP_VER}</span><button class="btn sm go" id="sUpd">⟳ ${L("POKEA MABORESHO", "RECEIVE UPDATES")}</button><button class="btn sm ghost" id="sLook">🎨 ${L("Mwonekano", "Look")}</button><button class="btn sm ghost" id="sAbout">ℹ ${L("Kuhusu", "About")}</button></div>
+  <p class="mu" id="sStore"></p><div class="row end"><button class="btn" data-close>OK</button></div>`, true);
+ $("modB").querySelectorAll("[data-ls]").forEach(c => c.onchange = () => { const k = c.dataset.ls; LS[k] = c.checked ? "1" : "0";
+  if (k === "mx_split") Engine.setSplit(c.checked); if (k === "mx_vinyl0") for (let i = 0; i < 4; i++) LS["mx_vinyl" + i] = c.checked ? "1" : "0"; if (k === "mx_autogain") Engine.decks.forEach(d => { if (d.track) d.load && 0; }); });
+ $("sLang").onchange = () => { LANG = LS.mx_lang = $("sLang").value; applyLang(); renderDeckSel(); render(); settings(); };
+ $("sDecks").onchange = () => setDecks(+$("sDecks").value); $("sXf").onchange = () => LS.mx_xfade = $("sXf").value;
+ $("sXc").onchange = () => { Engine.xfCurve = LS.mx_xcurve = $("sXc").value; Engine.applyXF(); }; $("sAt").onchange = () => LS.mx_autotag = $("sAt").value;
+ $("sSb").onchange = () => LS.mx_singboost = $("sSb").value; $("sIb").onchange = () => LS.mx_instbpm = Math.max(60, Math.min(220, +$("sIb").value || 120)); $("sMe").onchange = () => { LS.mx_micecho = $("sMe").value; Engine.micEcho($("sMe").value === "1"); };
  $("sPw").onclick = () => { if ($("sPwO").value !== PW()) return toast("✖ " + L("Nenosiri la sasa si sahihi", "Current password is wrong")); if (!$("sPwN").value) return; LS.mx_pw = $("sPwN").value; toast("✔ " + L("Nenosiri limebadilishwa", "Password changed")); $("sPwO").value = $("sPwN").value = ""; };
- $("sUpd").onclick = () => { closeModal(); Upd.info ? Upd.show() : Upd.check(true); }; $("sAbout").onclick = () => about();
- if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(s => { if ($("sStore")) $("sStore").textContent = L("Hifadhi iliyotumika: ", "Storage used: ") + hsize(s.usage || 0) + " / " + hsize(s.quota || 0) + " • " + TRACKS.length + L(" nyimbo", " songs"); });
+ $("sUpd").onclick = () => { closeModal(); Upd.info ? Upd.show() : Upd.check(true); }; $("sAbout").onclick = () => about(); $("sLook").onclick = () => lookPanel();
+ if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { if ($("sStore")) $("sStore").textContent = L("Hifadhi iliyotumika: ", "Storage used: ") + hsize(x.usage || 0) + " / " + hsize(x.quota || 0) + " • " + TRACKS.length + L(" nyimbo", " songs"); });
 }
 function about() { const Dz = DESIGNER;
  modal("ℹ MASSAI MIX", `<div style="text-align:center"><img src="assets/icon-512.png" style="width:150px;border-radius:50%;box-shadow:0 0 30px var(--glow)"><h2 style="font-family:Anton;font-weight:400;font-size:34px;margin:10px 0 0;letter-spacing:1px">MASSAI MIX</h2><div style="font-family:Orbitron;font-size:11px;letter-spacing:3px;color:var(--acc)">DJ PLAYER • v${APP_VER}</div>
@@ -522,7 +698,7 @@ function loop(ts) {
   const mb = $("mbpm"); if (mb) { const m = Engine.decks.slice(0, NDECKS).find(d => d.playing && d.bpm); mb.textContent = m ? m.curBpm.toFixed(1) : "---"; }
   const xfe = document.querySelector('[data-fad="xf"]'); if (xfe && Auto.xfading) faderPaint(xfe);
  } else if ($("stage")) {
-  const d = curDeck(), p = d.pos(); Skin.frame({ ang: p * 0.5556 * 360, playing: d.playing, level: Engine.level(), spec: Engine.spectrum(), pos: p, dur: d.duration });
+  const d = curDeck(), p = d.pos(); Skin.frame({ ang: p * 0.5556 * 360, playing: d.playing, level: Engine.level(), spec: Engine.spectrum(), pos: p, dur: d.duration, rec: !!Engine.rec, hold: Skin.hold, loaded: !!d.buf && p > 0.05, rpm: d.rpm || 1 });
   drawOverview($("pSeek"), d.track, d, p, d.duration); $("pEl").textContent = fmtT(p); $("pRem").textContent = "-" + fmtT(d.duration - p);
   const pp = $("pPlay"); const pl = Engine.decks.some(x => x.playing); if (pp && pp._pl !== pl) { pp._pl = pl; pp.innerHTML = pl ? ICON.pause : ICON.play; }
   if (d.track && $("pTitle").textContent !== d.track.title) { renderPlayerInfo(); renderQueue(); }
@@ -532,6 +708,7 @@ function loop(ts) {
 
 // =================================================================== INTRO + BOOT
 function playIntro() { return new Promise(res => { const f = $("intro"), v = $("introV"); let done = false;
+ if (innerWidth > innerHeight) { v.src = "assets/intro_land.mp4"; v.onerror = () => { v.onerror = null; v.src = "assets/intro.mp4"; v.play().catch(() => {}); }; }
  const end = () => { if (done) return; done = true; v.pause(); f.style.transition = "opacity .5s"; f.style.opacity = 0; setTimeout(() => { f.classList.remove("on"); res(); }, 500); };
  v.onended = end; $("introSkip").onclick = () => { Engine.init(); end(); };
  const start = () => { Engine.init(); $("introTap").style.display = "none"; v.currentTime = 0; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(end); }); };
@@ -542,7 +719,11 @@ function playIntro() { return new Promise(res => { const f = $("intro"), v = $("
  applyLang(); renderDeckSel(); await loadProfile(); paintMe();
  if (/[?&]nointro/.test(location.search)) $("intro").classList.remove("on"); else await playIntro();
  Engine.init(); document.addEventListener("pointerdown", () => Engine.ctx && Engine.ctx.state !== "running" && Engine.ctx.resume(), { capture: true });
- await refreshTracks(); await refreshSounds(); setMode(MODE); requestAnimationFrame(loop);
- await ensureDemos(); renderLib(); render(); Upd.auto();
+ try { const ub = await DB.get("kv", "__bg__"); if (ub) userBg = URL.createObjectURL(ub); } catch (e) {} applyBg(); applyLayout();
+ if (LS.mx_split === "1") Engine.setSplit(true);
+ await refreshTracks(); await refreshSounds(); await ensureDemos(); setMode(MODE); requestAnimationFrame(loop);
+ if (LS.mx_introvoice !== "0") setTimeout(() => Clips.drop(LS.mx_drop === "random" ? "massai_music_mix" : undefined), 400);
+ if (IS_PC && !Engine.decks[0].buf && TR("demo_sorry_singeli")) { await loadToDeck(0, "demo_sorry_singeli"); if (TR("demo_choose_your_curse")) await loadToDeck(1, "demo_choose_your_curse"); }
+ renderLib(); Upd.auto();
  if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

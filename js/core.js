@@ -1,7 +1,7 @@
 // MASSAI MIX - DJ PLAYER | msingi: hifadhi, lugha, nenosiri, profaili, maboresho
 // Edwin Brown Massai (c) 2026. All rights reserved. Haters make us perfect
 "use strict";
-const APP_VER = "2.0.0";
+const APP_VER = "2.1.0";
 const UPD_DEF = "https://edwinmasai-collab.github.io/massai-mix/";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
