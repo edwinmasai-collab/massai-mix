@@ -1,0 +1,118 @@
+{
+ "app": "MASSAI MIX",
+ "version": "2.0.0",
+ "date": "2026-12-19",
+ "size": 6969712,
+ "zip": "MASSAI_ARCHIVE_PRO_v2.0.0.zip",
+ "notes": [
+  "MASSAI MIX 2.0 - mwonekano mpya wa DJ na Audio Player",
+  "Deki 1-4 (PC) / 1-2 (simu)",
+  "Kaseti, reels na santuri 5",
+  "SFX, loop, scratch, reverb, echo, visualizer"
+ ],
+ "files": [
+  {
+   "p": "index.html",
+   "h": "df13c1ebd0c5580a",
+   "s": 33349
+  },
+  {
+   "p": "manifest.webmanifest",
+   "h": "d83e2187e08bf385",
+   "s": 486
+  },
+  {
+   "p": "sw.js",
+   "h": "bd313c6c90ee298d",
+   "s": 4300
+  },
+  {
+   "p": "assets/icon-192.png",
+   "h": "19b4fa884b49b139",
+   "s": 71151
+  },
+  {
+   "p": "assets/icon-512.png",
+   "h": "a87966d0a8c2b8b7",
+   "s": 392046
+  },
+  {
+   "p": "assets/icon-64.png",
+   "h": "90b65ffc270e0622",
+   "s": 9599
+  },
+  {
+   "p": "assets/intro.mp4",
+   "h": "39eaee21e0640f08",
+   "s": 2714991
+  },
+  {
+   "p": "assets/demos/demo_amapiano.m4a",
+   "h": "72fd01c6e76aa7ad",
+   "s": 876266
+  },
+  {
+   "p": "assets/demos/demo_bongo.m4a",
+   "h": "d8501818e156aa89",
+   "s": 879962
+  },
+  {
+   "p": "assets/demos/demo_house.m4a",
+   "h": "1aa05f67f6df4baa",
+   "s": 898592
+  },
+  {
+   "p": "assets/demos/demo_singeli.m4a",
+   "h": "bc9dd3b75938b8f2",
+   "s": 888925
+  },
+  {
+   "p": "assets/fonts/anton.woff2",
+   "h": "cbc73100a521ee1b",
+   "s": 15196
+  },
+  {
+   "p": "assets/fonts/orbitron-latin-700-normal.woff2",
+   "h": "98208549941f1386",
+   "s": 6528
+  },
+  {
+   "p": "assets/fonts/orbitron-latin-900-normal.woff2",
+   "h": "f80aff9e80e7d448",
+   "s": 6400
+  },
+  {
+   "p": "assets/fonts/rajdhani-latin-500-normal.woff2",
+   "h": "e7d0d08b1ced5e6c",
+   "s": 15084
+  },
+  {
+   "p": "assets/fonts/rajdhani-latin-700-normal.woff2",
+   "h": "be9eae3d1d9f4fbd",
+   "s": 15688
+  },
+  {
+   "p": "js/core.js",
+   "h": "c58db2467da27890",
+   "s": 11011
+  },
+  {
+   "p": "js/engine.js",
+   "h": "9c89de9068b45e43",
+   "s": 35789
+  },
+  {
+   "p": "js/skins.js",
+   "h": "9a11958206f788dd",
+   "s": 18989
+  },
+  {
+   "p": "js/ui.js",
+   "h": "d6e179d49dcf4afe",
+   "s": 75360
+  },
+  {
+   "p": "version.json"
+  }
+ ]
+}

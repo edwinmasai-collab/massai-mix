@@ -1,0 +1,83 @@
+# Inajenga APK ya MASSAI MIX - DJ PLAYER kila mafaili yanapobadilishwa (au kwa kubofya "Run workflow").
+# APK inafungua app kutoka GitHub Pages; baada ya kufunguliwa mara moja inafanya kazi bila mtandao,
+# na maboresho yanaingia kwa kitufe cha ⟳ bila kugusa data.
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - name: Tayarisha mradi wa Capacitor
+        run: |
+          mkdir -p build/www
+          rsync -a --exclude build --exclude .github --exclude '*.sh' --exclude '*.txt' --exclude '*.py' ./ build/www/
+          cd build
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "tz.massai.mix",
+            "appName": "MASSAI MIX",
+            "webDir": "www",
+            "server": {
+              "url": "https://edwinmasai-collab.github.io/massai-mix/index.html",
+              "allowNavigation": ["edwinmasai-collab.github.io"],
+              "errorPath": "offline.html"
+            },
+            "android": {"allowMixedContent": false}
+          }
+          JSON
+          cat > www/offline.html <<'HTML'
+          <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MASSAI MIX</title></head>
+          <body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;color:#fff;text-align:center;background:radial-gradient(60% 50% at 50% 40%,#3a0b14,#020205)">
+          <img src="assets/icon-192.png" style="width:120px;border-radius:50%"><h2 style="margin:0">MASSAI MIX</h2>
+          <p style="max-width:300px">Washa data au WiFi kwa mara ya kwanza tu ili app ijisakinishe. Baada ya hapo itafanya kazi bila mtandao.<br><br>Turn on data/WiFi the first time only. After that it works offline.</p>
+          <button onclick="location.href='https://edwinmasai-collab.github.io/massai-mix/index.html'" style="padding:12px 26px;border:0;border-radius:24px;background:#ffd21f;font-weight:900;font-size:16px">JARIBU TENA / RETRY</button>
+          <p style="font-size:12px;opacity:.7">Edwin Brown Massai © 2026 • Haters make us perfect</p></body></html>
+          HTML
+          npx cap add android
+          npx cap sync android
+          cp ../.github/android/*.java android/app/src/main/java/tz/massai/mix/
+      - name: Ruhusa (mic, kucheza nyuma, notification) na ikoni
+        run: |
+          M=build/android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>\n    <application#' $M
+          sed -i 's#</application>#    <service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>#' $M
+          cp -r .github/android-icons/. build/android/app/src/main/res/
+          rm -rf build/android/app/src/main/res/mipmap-anydpi-v26
+      - name: Jenga APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../MASSAI_MIX.apk
+      - name: Saini ya kudumu (ili APK mpya isakinishwe juu ya ya zamani bila kupoteza data)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "Hakuna ANDROID_KEYSTORE_B64 - APK imebaki na saini ya muda (debug)"; exit 0; fi
+          echo "$KS" | base64 -d > massai.jks
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner sign --ks massai.jks --ks-key-alias massai --ks-pass pass:massai2026 --key-pass pass:massai2026 --out signed.apk MASSAI_MIX.apk
+          $BT/apksigner verify signed.apk && mv signed.apk MASSAI_MIX.apk
+          rm -f massai.jks
+      - uses: actions/upload-artifact@v4
+        with: {name: MASSAI_MIX_APK, path: MASSAI_MIX.apk}
+      - name: Weka APK kwenye Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: MASSAI MIX - APK
+          body: "Pakua MASSAI_MIX.apk hapa chini na uisakinishe kwenye simu. MASSAI MIX - DJ PLAYER. Edwin Brown Massai © 2026 - HATERS MAKE US PERFECT"
+          files: MASSAI_MIX.apk
+          make_latest: true
