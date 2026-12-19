@@ -1,17 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.1.2",
- "date": "2026-12-19",
- "size": 8742062,
- "zip": "MASSAI_MIX_v2.1.2.zip",
+ "version": "2.2.0",
+ "date": "2026-12-20",
+ "size": 8789341,
+ "zip": "MASSAI_MIX_v2.2.0.zip",
  "notes": [
-  "Muziki hauskwami tena ukiwa unatumia app nyingine; Automix inaendelea hata app ikiwa nyuma (inahitaji APK mpya)"
+  "MASSAI GROOVE: mitindo 17 ya midundo (Singeli, Rhumba, Soukous, Amapiano, Kwaito, Bongo Fleva, Afrobeats, Hip Hop, RnB, Soul/Blues/Jazz, Disco/Funk, Pop 80s, Reggae, Country, Kichina, Bollywood) inayofuata BPM na key ya wimbo; FUSION (mfano Singeli x Kichina); vitufe vya BACK << na NEXT >> kwenye kaseti na santuri; key ya kila wimbo inatambuliwa; marekebisho ya mixer ya simu"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "a1628f9d0b16cf33",
-   "s": 36981
+   "h": "da82b66151b8baa0",
+   "s": 38916
   },
   {
    "p": "manifest.webmanifest",
@@ -20,8 +20,8 @@
   },
   {
    "p": "sw.js",
-   "h": "c6a672004d229a83",
-   "s": 4200
+   "h": "df811ab11288a4a1",
+   "s": 4217
   },
   {
    "p": "assets/icon-192.png",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "83427a7afdf8514a",
+   "h": "715c8c57b7c0bad6",
    "s": 11011
   },
   {
@@ -394,14 +394,19 @@
    "s": 46648
   },
   {
+   "p": "js/groove.js",
+   "h": "e76e48f1b7a0ba58",
+   "s": 36561
+  },
+  {
    "p": "js/skins.js",
-   "h": "c4f79ff0727f0845",
-   "s": 22629
+   "h": "83468be5e15109bb",
+   "s": 24149
   },
   {
    "p": "js/ui.js",
-   "h": "9bd211341c8a594e",
-   "s": 103830
+   "h": "b9e1fa30c21481d6",
+   "s": 111076
   },
   {
    "p": "version.json"
