@@ -687,6 +687,8 @@ window.massaiBack = function () {
 // =================================================================== RENDER + LOOP
 function render() { if (MODE === "player") { $("view").innerHTML = vPlayer(); afterPlayer(); } else { $("view").innerHTML = vDJ(); afterDJ(); } }
 let lastT = 0;
+// app ikiwa nyuma (background): Automix iendelee na Android ijue muziki unacheza
+setInterval(() => { if (!Engine.ctx) return; if (document.hidden) autoTick(); Media.state(); }, 300);
 function loop(ts) {
  requestAnimationFrame(loop); if (document.hidden || !Engine.ctx) return; autoTick(); if (ts - lastT < (IS_PHONE() || LS.mx_lite === "1" ? 32 : 15)) return; lastT = ts;
  if (Vis.on) Vis.draw();

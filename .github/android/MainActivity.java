@@ -58,6 +58,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         wv = getBridge().getWebView();
         wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        // usiruhusu Android kupunguza nguvu ya app ikiwa nyuma (hii ndiyo iliyokuwa ikifanya wimbo ukwame)
+        if (Build.VERSION.SDK_INT >= 26) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         wv.addJavascriptInterface(new MassaiBridge(), "MassaiAndroid");
         tts = new TextToSpeech(this, s -> { });
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -72,6 +74,18 @@ public class MainActivity extends BridgeActivity {
     public void onPause() {
         super.onPause();
         if (playing && wv != null) { wv.onResume(); wv.resumeTimers(); }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (playing && wv != null) { wv.onResume(); wv.resumeTimers(); }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (wv != null) { wv.onResume(); wv.resumeTimers(); }
     }
 
     @Override

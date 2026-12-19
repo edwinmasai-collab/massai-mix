@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.1.1",
+ "version": "2.1.2",
  "date": "2026-12-19",
- "size": 8741878,
- "zip": "MASSAI_MIX_v2.1.1.zip",
+ "size": 8742062,
+ "zip": "MASSAI_MIX_v2.1.2.zip",
  "notes": [
-  "Wimbo hauskwami tena: injini ya sauti imetulizwa, reverb inafanya kazi ikiwashwa tu, skrini ya simu imepunguziwa mzigo; chaguo jipya ⚙ Utulivu wa sauti na Hali nyepesi"
+  "Muziki hauskwami tena ukiwa unatumia app nyingine; Automix inaendelea hata app ikiwa nyuma (inahitaji APK mpya)"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "09b964fa7bab6b00",
+   "h": "c6a672004d229a83",
    "s": 4200
   },
   {
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "aefcf8f585aa8e01",
+   "h": "83427a7afdf8514a",
    "s": 11011
   },
   {
@@ -400,8 +400,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "be69eb34a1883258",
-   "s": 103646
+   "h": "9bd211341c8a594e",
+   "s": 103830
   },
   {
    "p": "version.json"
