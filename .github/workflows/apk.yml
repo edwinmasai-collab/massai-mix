@@ -20,7 +20,7 @@ jobs:
       - name: Tayarisha mradi wa Capacitor
         run: |
           mkdir -p build/www
-          rsync -a --exclude build --exclude .github --exclude '*.sh' --exclude '*.txt' --exclude '*.py' ./ build/www/
+          rsync -a --exclude build --exclude assets/demos --exclude .github --exclude '*.sh' --exclude '*.txt' --exclude '*.py' ./ build/www/
           cd build
           npm init -y >/dev/null
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
