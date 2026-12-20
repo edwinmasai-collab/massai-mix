@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.8.1",
+ "version": "2.9.0",
  "date": "2026-12-20",
- "size": 19641943,
- "zip": "MASSAI_MIX_v2.8.1.zip",
+ "size": 19647867,
+ "zip": "MASSAI_MIX_v2.9.0.zip",
  "notes": [
-  "Demo: Sorry Singeli na Choose Your Curse zimeondolewa"
+  "MASSAI MASTERPIECE: nyimbo 40 za Edwin Brown Massai, zinaondolewa kwa nenosiri tu"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "8f05e2c2c2200943",
+   "h": "fb63217c946a02d0",
    "s": 4604
   },
   {
@@ -50,8 +50,8 @@
   },
   {
    "p": "assets/demos/list.json",
-   "h": "225dc57af218a61e",
-   "s": 1066
+   "h": "561e15b020da3e7e",
+   "s": 6481
   },
   {
    "p": "assets/fonts/anton.woff2",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "1999d6633c8e4152",
+   "h": "71f619e7956c4f4a",
    "s": 11184
   },
   {
@@ -415,8 +415,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "f5191ff6ab8b26e7",
-   "s": 139154
+   "h": "666a655e481d0ca0",
+   "s": 139663
   },
   {
    "p": "js/video.js",

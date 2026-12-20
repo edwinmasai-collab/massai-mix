@@ -38,7 +38,7 @@ async function getBuffer(id) {
  if (bufCache.has(id)) { const b = bufCache.get(id); bufCache.delete(id); bufCache.set(id, b); return b; }
  const t = TR(id); let b = t && t.pcm ? await pcmLoad(id) : null; let blob = b ? null : await DB.blob(id);
  if (b) pcmLru(id, b.length * b.numberOfChannels * 2 + 16);
- if (!b && !blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); const r = await fetch(t.src); if (!r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
+ if (!b && !blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); let r = await fetch(t.src).catch(() => null); if ((!r || !r.ok) && !/^https?:\/\/edwinmasai-collab\.github\.io/.test(location.href)) r = await fetch("https://edwinmasai-collab.github.io/massai-mix/" + t.src).catch(() => null); if (!r || !r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
  if (!b) { if (!blob) throw new Error("missing"); b = await decodeBlob(blob); if (pcmWanted(t, blob.size)) setTimeout(() => pcmSave(id, b), 50); }
  if (t && !t.peaks) { t.peaks = Analyze.peaks(b, 1000); t.dur = b.duration; if (!t.rms) t.rms = Analyze.rms(b); DB.put("tracks", null, t).catch(() => {}); }
  if (t && t.key == null) { try { const k = Analyze.key(b); t.key = k.k; t.kmode = k.m; DB.put("tracks", null, t).catch(() => {}); } catch (e) {} }
@@ -66,13 +66,14 @@ async function importFiles(list, kind = "song", extra = {}) {
  for (const v of vids) if (/\.mkv$/i.test(v.f.name) || /matroska/i.test(v.f.type)) Subs.scanMKV(v.id, v.f, true).then(n => { if (n) toast("💬 " + n + L(" subtitle zimepatikana ndani ya ", " subtitles found inside ") + v.f.name, 4000); });
 }
 async function ensureDemos() {
- if (LS.mx_demos === "4") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
+ if (LS.mx_demos === "5") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
  for (const old of ["demo_sorry_singeli", "demo_choose_your_curse"]) { if (TR(old)) await DB.delTrack(old).catch(() => {}); if (Q.includes(old)) { Q = Q.filter(x => x !== old); saveQ(); } }   // removed by the owner
  for (const old of ["demo_singeli", "demo_bongo", "demo_amapiano", "demo_house"]) if (TR(old)) await DB.delTrack(old).catch(() => {});   // first beta demos replaced
  let list = []; try { const r = await fetch("assets/demos/list.json"); if (r.ok) list = await r.json(); } catch (e) { return; }
  for (let i = 0; i < list.length; i++) { const d = list[i]; if (TR(d.id) || gone.includes(d.id)) continue;
-  await DB.put("tracks", null, { id: d.id, title: d.name, artist: "MASSAI MIX", dur: d.dur, bpm: d.bpm, first: d.first || 0, rms: d.rms || 0, peaks: null, added: i - 100, size: 0, type: "audio/mpeg", kind: "song", locked: true, demo: true, cues: [], src: "assets/" + d.file }).catch(() => {}); }
- LS.mx_demos = "4"; await refreshTracks();
+  await DB.put("tracks", null, { id: d.id, title: d.name, artist: "MASSAI MASTERPIECE", dur: d.dur, bpm: d.bpm, first: d.first || 0, rms: d.rms || 0, peaks: null, added: i - 100, size: 0, type: "audio/mpeg", kind: "song", locked: true, demo: true, cues: [], src: "assets/" + d.file }).catch(() => {}); }
+ for (const t of TRACKS) if (t.demo && t.src && t.artist !== "MASSAI MASTERPIECE") { t.artist = "MASSAI MASTERPIECE"; await DB.put("tracks", null, t).catch(() => {}); }   // demos renamed by the owner
+ LS.mx_demos = "5"; await refreshTracks();
 }
 async function loadToDeck(i, id, quiet) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
@@ -500,7 +501,7 @@ let libTarget = null, libTab = "all";
 function openLib(target) { libTarget = target == null ? null : target; $("libTarget").classList.toggle("hide", libTarget == null); if (libTarget != null) $("libTarget").textContent = "💿 " + L("Gusa wimbo kuupakia kwenye DEKI ", "Tap a song to load it on DECK ") + "ABCD"[libTarget]; $("lib").classList.add("on"); renderLib(); setTimeout(() => !IS_PHONE() && $("libQ").focus(), 200); }
 function closeLib() { $("lib").classList.remove("on"); libTarget = null; }
 function renderLib() {
- $("libTabs").innerHTML = [["all", L("Zote", "All")], ["song", L("Nyimbo", "Songs")], ["demo", "Demo 🔒"], ["rec", L("Rekodi", "Recordings")]].map(([k, n]) => `<button data-lt="${k}" class="${libTab === k ? "on" : ""}">${n}</button>`).join("");
+ $("libTabs").innerHTML = [["all", L("Zote", "All")], ["song", L("Nyimbo", "Songs")], ["demo", "MASSAI MASTERPIECE 🔒"], ["rec", L("Rekodi", "Recordings")]].map(([k, n]) => `<button data-lt="${k}" class="${libTab === k ? "on" : ""}">${n}</button>`).join("");
  const q = ($("libQ").value || "").toLowerCase();
  const list = TRACKS.filter(t => (libTab === "all" || (libTab === "demo" ? t.demo : libTab === "rec" ? t.kind === "rec" : t.kind === "song" && !t.demo)) && (!q || (t.title + " " + t.artist).toLowerCase().includes(q)));
  const nd = MODE === "dj" ? NDECKS : 2;
@@ -523,14 +524,14 @@ $("libList").addEventListener("dragstart", e => { const r = e.target.closest("[d
 async function playNow(id) { const q = queue(); let n = q.indexOf(id); if (n < 0) { Q = q.concat(id); saveQ(); n = Q.length - 1; } if (MODE !== "player") setMode("player"); await playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); if (IS_PHONE()) closeLib(); }
 function trackMenu(id) { const t = TR(id); if (!t) return;
  modal("🎵 " + esc(t.title), `<label class="fl">${L("Jina la wimbo", "Title")}</label><input class="in" id="tmT" value="${esc(t.title)}"><label class="fl">${L("Msanii", "Artist")}</label><input class="in" id="tmA" value="${esc(t.artist)}"><div class="grid2"><div><label class="fl">BPM</label><input class="in" id="tmB" type="number" step="0.1" value="${t.bpm || ""}"></div><div><label class="fl">${L("Aina (genre)", "Genre")}</label><input class="in" id="tmG" list="genreList" value="${esc(t.genre || "")}" placeholder="Singeli, Bongo Fleva, Amapiano…"><datalist id="genreList">${["Singeli", "Bongo Fleva", "Amapiano", "Afrobeats", "Rhumba", "Soukous", "Gospel", "Taarab", "Reggae", "Hip-Hop", "R&B", "Soul", "Pop", "Dance", "House", "Country", "Jazz", "Zouk", "Kwaito", "Bollywood"].map(g => `<option value="${g}">`).join("")}</datalist></div></div>
-  <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="tmQ">＋ ${L("Foleni", "Queue")}</button><button class="btn sm ghost" id="tmDl">⬇ ${L("Pakua", "Download")}</button><button class="btn sm ghost" id="tmLock">${t.locked ? "🔓 " + L("Ondoa kufuli", "Unlock") : "🔒 " + L("Funga kama Demo", "Lock as Demo")}</button><button class="btn sm ghost" id="tmDel" style="color:#ff6b6b">🗑 ${L("Futa", "Delete")}</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="tmQ">＋ ${L("Foleni", "Queue")}</button><button class="btn sm ghost" id="tmDl">⬇ ${L("Pakua", "Download")}</button><button class="btn sm ghost" id="tmLock">${t.locked ? "🔓 " + L("Ondoa kufuli", "Unlock") : "🔒 " + L("Funga kama MASSAI MASTERPIECE", "Lock as MASSAI MASTERPIECE")}</button><button class="btn sm ghost" id="tmDel" style="color:#ff6b6b">🗑 ${L("Futa", "Delete")}</button></div>
   ${t.locked ? `<p class="note">🔒 ${L("Wimbo huu umefungwa: kuufuta au kuondoa kufuli kunahitaji nenosiri.", "This song is locked: deleting or unlocking it needs the password.")}</p>` : ""}
   <div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>${L("Funga", "Close")}</button><button class="btn" id="tmSave">✔ ${L("Hifadhi", "Save")}</button></div>`);
  $("tmSave").onclick = async () => { t.title = $("tmT").value.trim() || t.title; t.artist = $("tmA").value.trim(); t.bpm = +$("tmB").value || t.bpm; t.genre = $("tmG").value.trim(); await DB.put("tracks", null, t); Engine.decks.forEach(d => { if (d.track && d.track.id === id) { d.track = t; d.bpm = t.bpm; } }); closeModal(); renderLib(); render(); };
  $("tmQ").onclick = () => { Q = queue().concat(id); saveQ(); toast("＋ " + t.title); closeModal(); renderQueue(); };
  $("tmDl").onclick = async () => { const b = await DB.blob(id); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = (t.artist ? t.artist + " - " : "") + t.title + "." + ((b.type.split("/")[1] || "mp3").replace("mpeg", "mp3").split(";")[0]); document.body.appendChild(a); a.click(); a.remove(); };
  $("tmLock").onclick = async () => { if (t.locked && !(await askPw(L("Nenosiri linahitajika kuondoa kufuli", "Password needed to unlock")))) return; t.locked = !t.locked; t.demo = t.locked ? true : t.demo && t.locked; await DB.put("tracks", null, t); await refreshTracks(); renderLib(); closeModal(); toast(t.locked ? "🔒" : "🔓"); };
- $("tmDel").onclick = async () => { if (t.locked) { closeModal(); if (!(await askPw(L("Wimbo huu ni wa Demo/umefungwa. Weka nenosiri kuufuta.", "This is a Demo/locked song. Enter the password to delete it.")))) return; } else if (!confirm(L("Futa wimbo huu?", "Delete this song?"))) return;
+ $("tmDel").onclick = async () => { if (t.locked) { closeModal(); if (!(await askPw(L("Wimbo huu ni wa MASSAI MASTERPIECE/umefungwa. Weka nenosiri kuufuta.", "This is a MASSAI MASTERPIECE/locked song. Enter the password to delete it.")))) return; } else if (!confirm(L("Futa wimbo huu?", "Delete this song?"))) return;
   Engine.decks.forEach(d => { if (d.track && d.track.id === id) { d.stop(true); d.buf = null; d.track = null; d.zoom = null; } }); bufCache.delete(id); if (t.demo) { let g = []; try { g = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {} g.push(id); LS.mx_demosdel = JSON.stringify(g); } await DB.delTrack(id); Q = Q.filter(x => x !== id); saveQ(); await refreshTracks(); closeModal(); renderLib(); render(); toast("🗑 " + t.title); };
 }
 
@@ -846,7 +847,7 @@ function settings() {
   ${chk("sx_spin", "mx_spinplay", "1", L("Baada ya SPINBACK wimbo uendelee", "Continue playing after SPINBACK"))}
   ${chk("sx_split", "mx_split", "0", L("Split cue (headphones): kushoto mix, kulia PFL 🎧", "Split cue (headphones): left = mix, right = PFL 🎧"))}
   ${chk("sx_upd", "mx_updauto", "1", L("Angalia maboresho yenyewe nikiwa mtandaoni", "Check for updates automatically when online"))}
-  <label class="fl">${L("NENOSIRI (SAUTI ZA AWALI NA DEMO)", "PASSWORD (DEFAULT SOUNDS & DEMOS)")}</label><div class="row"><input class="in" type="password" id="sPwO" placeholder="${L("La sasa", "Current")}" style="flex:1"><input class="in" type="password" id="sPwN" placeholder="${L("Jipya", "New")}" style="flex:1"><button class="btn sm" id="sPw">${L("Badili", "Change")}</button></div>
+  <label class="fl">${L("NENOSIRI (SAUTI ZA AWALI NA MASSAI MASTERPIECE)", "PASSWORD (DEFAULT SOUNDS & MASSAI MASTERPIECE)")}</label><div class="row"><input class="in" type="password" id="sPwO" placeholder="${L("La sasa", "Current")}" style="flex:1"><input class="in" type="password" id="sPwN" placeholder="${L("Jipya", "New")}" style="flex:1"><button class="btn sm" id="sPw">${L("Badili", "Change")}</button></div>
   <label class="fl">${L("MABORESHO", "UPDATES")}</label><div class="row"><span>v${APP_VER}</span><button class="btn sm go" id="sUpd">⟳ ${L("POKEA MABORESHO", "RECEIVE UPDATES")}</button><button class="btn sm ghost" id="sLook">🎨 ${L("Mwonekano", "Look")}</button><button class="btn sm ghost" id="sAbout">ℹ ${L("Kuhusu", "About")}</button><button class="btn sm" id="sExit" style="background:#7a1420">⏻ ${L("Toka (Exit)", "Exit")}</button></div>
   <p class="mu" id="sStore"></p><div class="row end"><button class="btn" data-close>OK</button></div>`, true);
  $("modB").querySelectorAll("[data-ls]").forEach(c => c.onchange = () => { const k = c.dataset.ls; LS[k] = c.checked ? "1" : "0";
