@@ -1,17 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.2.0",
+ "version": "2.3.0",
  "date": "2026-12-20",
- "size": 8789341,
- "zip": "MASSAI_MIX_v2.2.0.zip",
+ "size": 12938722,
+ "zip": "MASSAI_MIX_v2.3.0.zip",
  "notes": [
-  "MASSAI GROOVE: mitindo 17 ya midundo (Singeli, Rhumba, Soukous, Amapiano, Kwaito, Bongo Fleva, Afrobeats, Hip Hop, RnB, Soul/Blues/Jazz, Disco/Funk, Pop 80s, Reggae, Country, Kichina, Bollywood) inayofuata BPM na key ya wimbo; FUSION (mfano Singeli x Kichina); vitufe vya BACK << na NEXT >> kwenye kaseti na santuri; key ya kila wimbo inatambuliwa; marekebisho ya mixer ya simu"
+  "Intro mpya: golden (PC) na nyekundu (simu); skins 10 mpya za PLAYER (Stereo Deck, Boombox, Hi-Fi, Santuri ya Neon, MASSAI POD, Pete ya Fedha, Sci-Fi, CDJ ya Bluu, Hard Disk, Santuri ya Mionzi) - knobs, sliders na vitufe vyote vinafanya kazi; mionekano 3 ya DJ controller (Pro, Neon, Red) na jog wheel mpya 2"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "da82b66151b8baa0",
-   "s": 38916
+   "h": "a7cd124e0483f87a",
+   "s": 41411
   },
   {
    "p": "manifest.webmanifest",
@@ -20,8 +20,8 @@
   },
   {
    "p": "sw.js",
-   "h": "df811ab11288a4a1",
-   "s": 4217
+   "h": "aaff69c22829faec",
+   "s": 4234
   },
   {
    "p": "assets/icon-192.png",
@@ -40,13 +40,13 @@
   },
   {
    "p": "assets/intro.mp4",
-   "h": "39eaee21e0640f08",
-   "s": 2714991
+   "h": "3a2cadcf9c723e86",
+   "s": 4796974
   },
   {
    "p": "assets/intro_land.mp4",
-   "h": "6145a30f189d2641",
-   "s": 2458152
+   "h": "4e0687fb91c5b1d9",
+   "s": 4453414
   },
   {
    "p": "assets/demos/list.json",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "715c8c57b7c0bad6",
+   "h": "d947a4c7479fe339",
    "s": 11011
   },
   {
@@ -400,13 +400,18 @@
   },
   {
    "p": "js/skins.js",
-   "h": "83468be5e15109bb",
-   "s": 24149
+   "h": "1e205e756d3f0381",
+   "s": 24413
+  },
+  {
+   "p": "js/skins2.js",
+   "h": "5d804833c1b48050",
+   "s": 62823
   },
   {
    "p": "js/ui.js",
-   "h": "b9e1fa30c21481d6",
-   "s": 111076
+   "h": "2bdfc531b2137f07",
+   "s": 117613
   },
   {
    "p": "version.json"

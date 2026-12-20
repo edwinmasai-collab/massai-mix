@@ -105,12 +105,13 @@ const Skin = {
    <g data-pk="rpm" style="cursor:pointer"><circle cx="250" cy="408" r="18" fill="url(#kg)"/><text x="250" y="412" text-anchor="middle" font-family="Orbitron" font-weight="900" font-size="8" fill="#3a2406">33/45</text></g><g data-pk="startstop" style="cursor:pointer"><circle cx="300" cy="408" r="18" fill="url(#kg)"/><text x="300" y="413" text-anchor="middle" font-size="13" fill="#3a2406">⏻</text></g>
    ${PILL("prev", 222, 360, 52, "|◀◀ BACK", "#120a04", "#ff8a1f", "#ffb066")}${PILL("next", 280, 360, 52, "NEXT ▶▶|", "#120a04", "#ff8a1f", "#ffb066")}
    <text x="180" y="474" text-anchor="middle" font-family="Orbitron" font-size="8" letter-spacing="3" fill="#ffb066">MASSAI MIX • DJ PLAYER</text></svg>`;
-  stage.innerHTML = s; this.cache = {};
+  if (typeof SKIN2 !== "undefined" && SKIN2[k]) s = SKIN2[k](info, T, A);
+  stage.innerHTML = s; this.cache = {}; if (typeof SKIN2 !== "undefined" && SKIN2[k]) Skin2.prep(stage); else if (typeof Skin2 !== "undefined") Skin2.g = null;
  },
  flash(st) { ["prev", "next", "toggle"].forEach(b => { const g = this.q("tp_" + b); if (g) g.setAttribute("opacity", st.tap === b ? 0.55 : 1); }); },
  q(id) { return this.cache[id] || (this.cache[id] = this.el.querySelector("#" + id)); },
  frame(st) { // st: {ang, playing, level, spec, pos, dur}
-  const k = this.k, a = st.ang; this.flash(st);
+  const k = this.k, a = st.ang; this.flash(st); if (typeof SKIN2 !== "undefined" && SKIN2[k]) return Skin2.frame(st);
   if (k === "walkman") { const r1 = this.q("r1"), r2 = this.q("r2"); if (r1) { r1.setAttribute("transform", `rotate(${a} 112 302)`); r2.setAttribute("transform", `rotate(${a} 248 302)`); }
    const dn = { rec: st.rec, play: st.playing && !st.hold, rew: st.hold === "rew", ff: st.hold === "ff", stop: !st.playing && !st.loaded, pause: !st.playing && st.loaded, prev: st.tap === "prev", next: st.tap === "next" }; for (const b in dn) { const g = this.q("wk_" + b); if (g) g.setAttribute("transform", dn[b] ? "translate(0 6)" : ""); } }
   else if (k === "reel") { const on = { prev: st.tap === "prev", next: st.tap === "next", rew: st.hold === "rew", ff: st.hold === "ff", play: st.playing && !st.hold, pause: !st.playing && st.loaded, stop: !st.loaded, rec: st.rec }; for (const b in on) { const g = this.q("rb_" + b); if (g) g.querySelector("rect").setAttribute("fill", on[b] ? (b === "rec" ? "#7a1414" : "#4b6b52") : "#2b2e35"); } for (let r = 0; r < 2; r++) { const g = this.q("rl" + r); if (g) g.setAttribute("transform", `rotate(${a * (r ? 1 : 1)} 183 ${222 + r * 150})`); const vu = this.q("vu" + r); if (vu) { const lv = Math.min(1, st.level * (r ? 1.03 : .97) * 1.1); const n = Math.round(lv * 34); const ch = vu.children; for (let i = 0; i < ch.length; i++) ch[i].setAttribute("fill", i < n ? (i > 28 ? "#ff3b3b" : i > 22 ? "#ffd23b" : "#39ff6a") : "#1d2a1d"); } }

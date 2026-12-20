@@ -187,6 +187,14 @@ function drawJog(i) {
   const im = JOG_IMG.p && JOG_IMG.src === artPic() ? JOG_IMG.p : (JOG_IMG.src = artPic(), JOG_IMG.p = Object.assign(new Image(), { src: artPic() }));
   g.fillStyle = "#0c0c0c"; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fill(); g.save(); g.beginPath(); g.arc(0, 0, 146, 0, 7); g.clip(); if (im.complete && im.naturalWidth) g.drawImage(im, -146, -146, 292, 292); g.restore();
   g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1; for (let r = 40; r < 148; r += 9) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } g.fillStyle = "#111"; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill(); g.fillStyle = "#fff"; g.fillRect(-3, -148, 6, 20);
+ } else if (style === "ddj" || style === "neonring") {
+  const neon = style === "neonring";
+  if (!neon) { g.fillStyle = "#111317"; g.beginPath(); g.arc(0, 0, 158, 0, 7); g.fill(); for (let k = 0; k < 32; k++) { g.save(); g.rotate(k * Math.PI / 16); g.fillStyle = "#07080a"; g.beginPath(); g.ellipse(0, -150, 6, 9, 0, 0, 7); g.fill(); g.strokeStyle = "#2a2e36"; g.lineWidth = 1; g.stroke(); g.restore(); } }
+  gr = g.createRadialGradient(-40, -50, 10, 0, 0, neon ? 150 : 138); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.35, "#c9ced6"); gr.addColorStop(0.75, "#7d838d"); gr.addColorStop(1, "#3a3f47"); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, neon ? 150 : 138, 0, 7); g.fill();
+  for (let k = 0; k < 120; k++) { g.save(); g.rotate(k * 3 * Math.PI / 180); g.strokeStyle = k % 2 ? "rgba(255,255,255,.18)" : "rgba(0,0,0,.12)"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 56); g.lineTo(0, neon ? 148 : 136); g.stroke(); g.restore(); }
+  g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, neon ? 148 : 136, -2.5, -2.1); g.fill(); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, neon ? 148 : 136, 0.64, 1.04); g.fill();
+  g.fillStyle = "#0a0b0e"; g.beginPath(); g.arc(0, 0, 56, 0, 7); g.fill(); g.strokeStyle = neon ? dc : "#333"; g.lineWidth = 3; g.stroke();
+  g.fillStyle = "#fff"; g.fillRect(-2.5, -136, 5, 26);
  } else if (style === "vinyl") {
   g.fillStyle = "#0c0c0c"; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1; for (let r = 60; r < 148; r += 5) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
   g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 110, -2.6, -2.1); g.stroke();
@@ -199,6 +207,12 @@ function drawJog(i) {
   g.fillStyle = "#fff"; g.fillRect(-3, -60, 6, 22);
  }
  g.restore();
+ if (style === "ddj" || style === "neonring") { // centre screen: position ring, BPM and remaining time (does not spin)
+  const p = d.duration ? d.pos() / d.duration : 0; g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 5; g.beginPath(); g.arc(C, C, 47, 0, 7); g.stroke();
+  g.strokeStyle = dc; g.beginPath(); g.arc(C, C, 47, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke();
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "900 20px Orbitron"; g.fillText(d.bpm ? d.curBpm.toFixed(1) : "---", C, C + 2); g.font = "700 11px Orbitron"; g.fillStyle = dc; g.fillText(d.buf ? "-" + fmtT(Math.max(0, d.duration - d.pos())) : "MASSAI", C, C + 20); g.fillStyle = "#9aa"; g.font = "700 8px Orbitron"; g.fillText("BPM", C, C - 18);
+  if (style === "neonring") { g.save(); g.shadowColor = dc; g.shadowBlur = 18 + lv * 26; g.strokeStyle = dc; g.lineWidth = 7; g.globalAlpha = 0.65 + lv * 0.35; g.beginPath(); g.arc(C, C, 156, 0, 7); g.stroke(); g.restore(); }
+ }
  // centre display (time / bpm)
  if (style !== "vinyl") { g.fillStyle = "rgba(0,0,0,.72)"; g.beginPath(); g.arc(C, C, 0, 0, 0); g.fill(); }
  if (d._touch) { g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.arc(C, C, 152, 0, 7); g.stroke(); }
@@ -304,7 +318,11 @@ function stageSkip(dir) { const d = curDeck(); if (dir < 0 && d.buf && d.pos() >
  Auto._manual = true; const n = nextIndex(dir); Auto._manual = false; if (n >= 0) playIndex(n, d.playing && (+LS.mx_xfade || 0) > 0 && dir > 0); }
 function bindStage() {
  const st = $("stage"); if (!st) return; let hold = null, sc = null;
- st.onpointerdown = e => { const el = e.target.closest("[data-pk]"); if (!el) return; Engine.init(); const k = el.dataset.pk, d = curDeck(); e.preventDefault();
+ let kd = null, wh = null;
+ st.onpointerdown = e => {
+  const kn = e.target.closest("[data-kn],[data-sl]"); if (kn) { Engine.init(); e.preventDefault(); const key = kn.dataset.kn || kn.dataset.sl.split(" ")[0], sl = kn.dataset.sl ? kn.dataset.sl.split(" ") : null, [v0, bip] = Skin2.kget(key);
+   const svg = st.querySelector("svg"), sc = svg ? svg.getBoundingClientRect().width / 360 : 1; kd = { key, v0, bip, x: e.clientX, y: e.clientY, sl, sc, t: Date.now() }; st.setPointerCapture(e.pointerId); return; }
+  const el = e.target.closest("[data-pk]"); if (!el) return; Engine.init(); const k = el.dataset.pk, d = curDeck(); e.preventDefault();
   const need = () => { if (!d.buf) { const q = queue(); if (q.length) playIndex(Math.min(qIdx, q.length - 1)); else openLib(); return true; } return false; };
   if (k === "play") { if (!need() && !d.playing) d.play(); }
   else if (k === "pause") { d.playing ? d.pause() : d.buf && d.play(); }
@@ -312,14 +330,30 @@ function bindStage() {
   else if (k === "rec") toggleRec();
   else if (k === "prev" || k === "next") { Skin.tap = k; clearTimeout(Skin._tapT); Skin._tapT = setTimeout(() => Skin.tap = null, 220); stageSkip(k === "next" ? 1 : -1); }
   else if (k === "toggle") { if (!need()) d.playing ? d.pause() : d.play(); }
+  else if (k === "wheel") { if (!d.buf) { need(); return; } const r = el.getBoundingClientRect(); wh = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, a: Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)), acc: 0 }; st.setPointerCapture(e.pointerId); }
+  else if (k === "cue") { if (d.buf) d.cue(); else need(); }
+  else if (k === "hcA" || k === "hcB" || k === "hcC") { if (need()) return; const n = { hcA: 0, hcB: 1, hcC: 2 }[k], r = d.hotCue(n); toast((r === "set" ? "✔ HOT CUE " : "▶ HOT CUE ") + "ABC"[n]); }
+  else if (k === "loop") { if (!need()) { d.autoLoop(4); toast(d.loop ? "LOOP 4 ✔" : "LOOP ✖"); } }
+  else if (k === "loopx") { if (d.loop) { d.exitLoop(); toast("LOOP ✖"); } }
+  else if (k === "pitch0") { setParam("pitch_" + Skin2.di(), 0); toast("PITCH 0%"); }
+  else if (k === "lib") openLib(); else if (k === "am") automixPanel(); else if (k === "gv") groovePanel(); else if (k === "look") lookPanel(); else if (k === "sfx") openSfx(); else if (k === "mic") toggleMic(); else if (k === "vis") Vis.open();
+  else if (k === "shuf") { SHUFFLE = !SHUFFLE; LS.mx_shuffle = SHUFFLE ? "1" : "0"; toast(SHUFFLE ? "🔀 SHUFFLE ✔" : "🔀 SHUFFLE ✖"); }
+  else if (k === "volup" || k === "voldn") { const [v] = Skin2.kget("pvol"); Skin2.kset("pvol", v + (k === "volup" ? 0.08 : -0.08)); toast("🔊 " + Math.round(Skin2.kget("pvol")[0] * 100) + "%"); }
+  else if (k === "tape_n" || k === "tape_c" || k === "tape_m") { LS.mx_tape = k; const T = { tape_n: [0, 0], tape_c: [0, 0.3], tape_m: [0.25, 0.35] }[k], i = Skin2.di(); setParam("low_" + i, T[0]); setParam("high_" + i, T[1]); toast({ tape_n: "NORMAL", tape_c: "CrO₂", tape_m: "METAL" }[k]); }
+  else if (k === "nr") { const on = LS.mx_nr !== "1"; LS.mx_nr = on ? "1" : "0"; setParam("filt_" + Skin2.di(), on ? -0.12 : 0); toast("NOISE REDUCTION " + (on ? "ON" : "OFF")); }
   else if (k === "arm" || k === "startstop") { if (!need()) { if (d.playing) (LS.mx_brakestop !== "0" && k === "startstop" ? d.brake(0.9) : d.pause()); else d.play(); } }
   else if (k === "rpm") { d.rpm = (d.rpm || 1) > 1 ? 1 : 1.35; d.setRate(); toast(d.rpm > 1 ? "45 RPM" : "33⅓ RPM"); }
   else if (k === "seek") { const r = el.getBoundingClientRect(); if (d.buf) d.seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d.duration); }
   else if (k === "rew" || k === "ff") { if (!d.buf) return; const dir = k === "ff" ? 1 : -1; Skin.hold = k; hold = { t0: Date.now(), was: d.playing, dir }; if (d.playing) { d.pause(); } hold.iv = setInterval(() => d.seek(d.pos() + dir * 1.5), 90); st.setPointerCapture(e.pointerId); }
   else if (k === "disc") { if (!d.buf) { need(); return; } const r = el.getBoundingClientRect(); sc = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, a: null, t: performance.now(), moved: 0, acc: 0 }; sc.a = Math.atan2(e.clientY - sc.cy, e.clientX - sc.cx); d.scratchBegin(); d._touch = true; st.setPointerCapture(e.pointerId); }
  };
- st.onpointermove = e => { if (!sc) return; const d = curDeck(); const a = Math.atan2(e.clientY - sc.cy, e.clientX - sc.cx); let da = a - sc.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; sc.a = a; sc.moved += Math.abs(da); sc.acc += da / (2 * Math.PI) * 1.8; const now = performance.now(), dt = (now - sc.t) / 1000; if (dt >= 0.018) { d.scratch(sc.acc, dt); sc.acc = 0; sc.t = now; } };
+ st.onpointermove = e => {
+  if (kd) { let dv; if (kd.sl) { const len = +kd.sl[2] * kd.sc, dist = kd.sl[1] === "x" ? e.clientX - kd.x : kd.y - e.clientY; dv = dist / len * (kd.bip ? 2 : 1); } else dv = (kd.y - e.clientY + (e.clientX - kd.x) * 0.5) / 150 * (kd.bip ? 2 : 1); Skin2.kset(kd.key, kd.v0 + dv); return; }
+  if (wh) { const d = curDeck(), a = Math.atan2(e.clientY - wh.cy, e.clientX - wh.cx); let da = a - wh.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; wh.a = a; wh.acc += Math.abs(da); if (d.buf) d.seek(Math.max(0, Math.min(d.duration - 0.5, d.pos() + da / (2 * Math.PI) * 24))); return; }
+  if (!sc) return; const d = curDeck(); const a = Math.atan2(e.clientY - sc.cy, e.clientX - sc.cx); let da = a - sc.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; sc.a = a; sc.moved += Math.abs(da); sc.acc += da / (2 * Math.PI) * 1.8; const now = performance.now(), dt = (now - sc.t) / 1000; if (dt >= 0.018) { d.scratch(sc.acc, dt); sc.acc = 0; sc.t = now; } };
  st.onpointerup = st.onpointercancel = () => { const d = curDeck();
+  if (kd) { if (Date.now() - kd.t < 250 && Math.abs(kd.v0 - Skin2.kget(kd.key)[0]) < 0.02 && kd.bip) { Skin2.kset(kd.key, 0); toast("↺ 0"); } kd = null; }
+  if (wh) { if (wh.acc < 0.15) { d.playing ? d.pause() : d.play(); } wh = null; }
   if (hold) { clearInterval(hold.iv); if (Date.now() - hold.t0 < 260) d.seek(d.pos() + hold.dir * 8.5); if (hold.was) d.play(); hold = null; Skin.hold = null; }
   if (sc) { const tap = sc.moved < 0.08; d._touch = false; if (tap) { d._wasPlaying = !d._wasPlaying; } d.scratchEnd(); sc = null; } };
 }
@@ -623,6 +657,7 @@ const PICS = ["dj1", "dj2", "dj3", "dj4", "dj5", "dj6"];
 let userBg = null;
 function applyBg() { const el = $("bgl"); const k = LS.mx_bg || "none"; const u = k === "user" ? userBg : PICS.includes(k) ? "assets/pics/" + k + ".jpg" : "";
  el.style.backgroundImage = u ? `url("${u}")` : "none"; el.style.setProperty("--dark", u ? (LS.mx_bgdark != null ? LS.mx_bgdark : 0.55) : 1); document.documentElement.classList.toggle("hasbg", !!u); }
+function applyDjLook() { document.documentElement.dataset.djlook = LS.mx_djlook || "std"; }
 function applyLayout() { const l = LS.mx_layout || "auto"; const land = l === "land" || (l === "auto" && innerWidth > innerHeight && IS_PHONE()); document.documentElement.classList.toggle("land", land); }
 addEventListener("resize", () => { clearTimeout(applyLayout._t); applyLayout._t = setTimeout(() => { const was = document.documentElement.classList.contains("land"); applyLayout(); if (was !== document.documentElement.classList.contains("land") && MODE === "dj") render(); }, 200); });
 function lookPanel() {
@@ -632,7 +667,9 @@ function lookPanel() {
   <label class="fl">${L("MWONEKANO WA PLAYER (KASETI / SANTURI)", "PLAYER LOOK (CASSETTE / TURNTABLE)")}</label>
   <div class="lookgrid">${SKINS.map(k => `<button class="lk ${SKIN === k.k ? "on" : ""}" data-lk="${k.k}"><span class="lkp" data-prev="${k.k}"></span><b>${esc(k.n[LANG === "en" ? 1 : 0])}</b></button>`).join("")}</div>
   <label class="fl">${L("JOG WHEEL YA DJ", "DJ JOG WHEEL")}</label>
-  <div class="row">${[["cdj", L("CDJ (fedha)", "CDJ (silver)")], ["vinyl", L("Santuri (vinyl)", "Vinyl")], ["photo", L("Picha yako kwenye santuri", "Your picture on the platter")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_jog || "cdj") === k ? "" : "ghost"}" data-jog="${k}">${n}</button>`).join("")}</div>
+  <div class="row">${[["cdj", L("CDJ (fedha)", "CDJ (silver)")], ["ddj", L("DDJ yenye skrini", "DDJ with screen")], ["neonring", L("Pete ya Neon", "Neon ring")], ["vinyl", L("Santuri (vinyl)", "Vinyl")], ["photo", L("Picha yako kwenye santuri", "Your picture on the platter")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_jog || "cdj") === k ? "" : "ghost"}" data-jog="${k}">${n}</button>`).join("")}</div>
+  <label class="fl">${L("MWONEKANO WA DJ (CONTROLLER)", "DJ LOOK (CONTROLLER)")}</label>
+  <div class="djlooks">${[["std", "MASSAI", "#ff2d46", "#14161b"], ["pro", "CONTROLLER PRO", "#c9ced6", "#0c0c0d"], ["neon", "CONTROLLER NEON", "#2f6bff", "#05070d"], ["red", "CONTROLLER RED", "#ff2a2a", "#161616"]].map(([k, n, c, b]) => `<button class="djl ${(LS.mx_djlook || "std") === k ? "on" : ""}" data-djl="${k}" style="--c:${c};--b:${b}"><span class="djlp"><i></i><i></i><em></em><em></em><em></em><em></em></span><b>${n}</b></button>`).join("")}</div>
   <label class="fl">${L("MPANGILIO WA SIMU", "PHONE LAYOUT")}</label>
   <div class="row">${[["auto", L("OTOMATIKI", "AUTO")], ["port", L("WIMA", "PORTRAIT")], ["land", L("KULAZA (deki pembeni, mixer katikati)", "LANDSCAPE (decks at the sides, mixer in the middle)")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_layout || "auto") === k ? "" : "ghost"}" data-lay="${k}">${n}</button>`).join("")}</div>
   <label class="fl">${L("PICHA YA NYUMA (BACKGROUND)", "BACKGROUND PICTURE")}</label>
@@ -649,6 +686,7 @@ function lookPanel() {
  B.onclick = async e => { const b = e.target.closest("button,[data-bgk]"); if (!b) return;
   if (b.dataset.lk) { SKIN = LS.mx_skin = b.dataset.lk; if (MODE !== "player") setMode("player"); else render(); return lookPanel(); }
   if (b.dataset.jog) { LS.mx_jog = b.dataset.jog; return lookPanel(); }
+  if (b.dataset.djl) { LS.mx_djlook = b.dataset.djl; LS.mx_jog = { std: "cdj", pro: "ddj", neon: "neonring", red: "ddj" }[b.dataset.djl]; applyDjLook(); if (MODE !== "dj") setMode("dj"); else render(); return lookPanel(); }
   if (b.dataset.lay) { LS.mx_layout = b.dataset.lay; applyLayout(); render(); return lookPanel(); }
   if (b.dataset.bgk) { LS.mx_bg = b.dataset.bgk; applyBg(); return lookPanel(); }
   if (b.dataset.art) { LS.mx_art = b.dataset.art; JOG_IMG.p = null; render(); return lookPanel(); }
@@ -752,7 +790,7 @@ function loop(ts) {
 
 // =================================================================== INTRO + BOOT
 function playIntro() { return new Promise(res => { const f = $("intro"), v = $("introV"); let done = false;
- if (innerWidth > innerHeight) { v.src = "assets/intro_land.mp4"; v.onerror = () => { v.onerror = null; v.src = "assets/intro.mp4"; v.play().catch(() => {}); }; }
+ v.src = IS_PHONE() ? "assets/intro.mp4" : "assets/intro_land.mp4"; if (!IS_PHONE()) v.onerror = () => { v.onerror = null; v.src = "assets/intro.mp4"; v.play().catch(() => {}); };
  const end = () => { if (done) return; done = true; v.pause(); f.style.transition = "opacity .5s"; f.style.opacity = 0; setTimeout(() => { f.classList.remove("on"); res(); }, 500); };
  v.onended = end; $("introSkip").onclick = () => { Engine.init(); end(); };
  const start = () => { Engine.init(); $("introTap").style.display = "none"; v.currentTime = 0; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(end); }); };
@@ -763,7 +801,7 @@ function playIntro() { return new Promise(res => { const f = $("intro"), v = $("
  applyLang(); renderDeckSel(); await loadProfile(); paintMe();
  if (/[?&]nointro/.test(location.search)) $("intro").classList.remove("on"); else await playIntro();
  Engine.init(); document.addEventListener("pointerdown", () => Engine.ctx && Engine.ctx.state !== "running" && Engine.ctx.resume(), { capture: true });
- try { const ub = await DB.get("kv", "__bg__"); if (ub) userBg = URL.createObjectURL(ub); } catch (e) {} applyBg(); applyLayout();
+ try { const ub = await DB.get("kv", "__bg__"); if (ub) userBg = URL.createObjectURL(ub); } catch (e) {} applyBg(); applyLayout(); applyDjLook();
  if (LS.mx_split === "1") Engine.setSplit(true);
  await refreshTracks(); await refreshSounds(); await ensureDemos(); setMode(MODE); requestAnimationFrame(loop);
  if (LS.mx_introvoice !== "0") setTimeout(() => Clips.drop(LS.mx_drop === "random" ? "massai_music_mix" : undefined), 400);
