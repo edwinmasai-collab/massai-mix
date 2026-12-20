@@ -288,13 +288,13 @@ async function autoNext(fade) { const q = queue(); const n = nextIndex(1); if (n
  const nq = queue(); const ni = Math.max(0, nq.indexOf(nextId)); if (LS.mx_tagmix !== "0") setTimeout(() => Clips.drop(), fade ? 1500 : 300);
  await playIndex(ni, fade, true); if (MODE === "player") renderQueue(); else if ($("amList")) renderAmList(); return true; }
 // which decks Automix may use: player view keeps A/B; DJ view follows the user's choice (one deck or all in turn)
-function amPool() { if (MODE !== "dj") return [0, 1]; const o = LS.mx_amdeck || "all", n = NDECKS; if (o === "all") return n >= 2 ? [...Array(n).keys()] : [0]; return [Math.min(+o, n - 1)]; }
+function amPool() { const o = LS.mx_amdeck || "all", n = NDECKS; if (o === "all") return n >= 2 ? [...Array(n).keys()] : [0]; return [Math.min(+o, n - 1)]; }
 const chVol = i => { const v = KN["vol_" + i] != null ? KN["vol_" + i] : 0.85; return v * v * 1.15; };
 async function playIndex(n, fade, auto) {
  const q = queue(); if (n < 0 || n >= q.length) return; Engine.init(); qIdx = n; saveQ();
  const pool = amPool(), from = curDeck(); let to;
  if (pool.length === 1) to = Engine.decks[pool[0]];
- else if (fade && from.playing) { const k = pool.indexOf(from.i); to = Engine.decks[pool[(k + 1) % pool.length]]; }
+ else if ((fade && from.playing) || (auto && from.buf)) { const k = pool.indexOf(from.i); to = Engine.decks[pool[(k + 1) % pool.length]]; }
  else to = Engine.decks[pool.includes(Auto.active) ? Auto.active : pool[0]];
  if (to === from && fade && from.playing) { // one deck only: fade the song out, then bring the next one in
   const g = from.fader.gain, t = Engine.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.0001, t + 2.2); await new Promise(r => setTimeout(r, 2300));
@@ -312,7 +312,7 @@ function autoTick() {
  const x = Auto.xfading; if (x) { const k = Math.min(1, (performance.now() - x.t0) / x.dur); const v = x.dir < 0 ? 1 - k : k; Engine.setXF(v); KN.xf = v; if (k >= 1) { x.from.pause(); Auto.xfading = null; } return; }
  if (!(MODE === "player" || Auto.on)) return; const d = curDeck(); if (!d.buf) return;
  const xf = +LS.mx_xfade || 8; const rem = d.duration - d.pos();
- const single = amPool().length === 1 && MODE === "dj"; if (d.playing && xf > 0 && rem <= (single ? Math.min(xf, 2.6) : xf) && rem > 0.3 && !d._fadedFrom && REPEAT !== "one" && REPEAT !== "stop1" && nextIndex(1) >= 0) { d._fadedFrom = true; autoNext(true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); }
+ const single = amPool().length === 1; if (d.playing && xf > 0 && rem <= (single ? Math.min(xf, 2.6) : xf) && rem > 0.3 && !d._fadedFrom && REPEAT !== "one" && REPEAT !== "stop1" && nextIndex(1) >= 0) { d._fadedFrom = true; autoNext(true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); }
  if (!d.playing && d.offset >= d.duration - 0.1 && !d._endHandled) { d._endHandled = true; autoNext(false); setTimeout(() => d._endHandled = false, 1500); }
 }
 let SKIN = LS.mx_skin || "walkman";
@@ -433,7 +433,7 @@ function automixPanel() {
  modal("⇄ AUTOMIX", `<div class="row"><button class="btn ${Auto.on ? "go" : ""}" id="amOn">${Auto.on ? "■ " + L("ZIMA AUTOMIX", "STOP AUTOMIX") : "▶ " + L("WASHA AUTOMIX", "START AUTOMIX")}</button>
    <select class="in" id="amMode" style="width:auto">${Object.entries(REPEATS).map(([k, n]) => `<option value="${k}" ${REPEAT === k ? "selected" : ""}>↻ ${n[LANG === "en" ? 1 : 0]}</option>`).join("")}</select>
    <select class="in" id="amXf" style="width:auto">${[0, 4, 8, 12, 16].map(x => `<option value="${x}" ${(+LS.mx_xfade || 8) === x ? "selected" : ""}>⇄ ${x ? x + "s" : L("bila", "none")}</option>`).join("")}</select></div>
-  <div class="grid2"><div><label class="fl">💿 ${L("DEKI ZA AUTOMIX (DJ)", "AUTOMIX DECKS (DJ)")}</label><select class="in" id="amDeck"><option value="all" ${(LS.mx_amdeck || "all") === "all" ? "selected" : ""}>${L("Zote - zinapokezana", "All - taking turns")} (${"ABCD".slice(0, NDECKS).split("").join(" → ")})</option>${Array.from({ length: NDECKS }, (_, i) => `<option value="${i}" ${LS.mx_amdeck === String(i) ? "selected" : ""}>${L("Deki ", "Deck ")}${i + 1} (${"ABCD"[i]}) ${L("tu", "only")}</option>`).join("")}</select></div>
+  <div class="grid2"><div><label class="fl">💿 ${L("DEKI ZA AUTOMIX", "AUTOMIX DECKS")}${NDECKS < MAX_DECKS() ? ` <small class="mu">(${L("deki " + NDECKS + " zimewashwa - ongeza juu: DEKI 1-" + MAX_DECKS(), NDECKS + " decks on - add more at the top: DECK 1-" + MAX_DECKS())})</small>` : ""}</label><select class="in" id="amDeck"><option value="all" ${(LS.mx_amdeck || "all") === "all" ? "selected" : ""}>${L("Zote - zinapokezana", "All - taking turns")} (${"ABCD".slice(0, NDECKS).split("").join(" → ")})</option>${Array.from({ length: NDECKS }, (_, i) => `<option value="${i}" ${LS.mx_amdeck === String(i) ? "selected" : ""}>${L("Deki ", "Deck ")}${i + 1} (${"ABCD"[i]}) ${L("tu", "only")}</option>`).join("")}</select></div>
    <div><label class="fl">⇅ ${L("PANGA ORODHA KWA", "SORT THE LIST BY")}</label><select class="in" id="amSortSel"><option value="">— ${L("chagua", "choose")} —</option>${[["bpm", L("BPM: polepole → kasi", "BPM: slow → fast")], ["bpmd", L("BPM: kasi → polepole", "BPM: fast → slow")], ["key", L("Key (zinazopatana kimuziki)", "Key (harmonic mixing)")], ["genre", L("Aina ya muziki (genre)", "Music genre")], ["artist", L("Msanii", "Artist")], ["title", L("Jina la wimbo", "Song title")], ["rand", "🎲 " + L("Nasibu (random)", "Random")]].map(([v, n]) => `<option value="${v}" ${LS.mx_amsort === v ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>
   <label class="chk"><input type="checkbox" id="amDel" ${LS.mx_amdel === "1" ? "checked" : ""}> ${L("Wimbo ukiisha kuchezwa na Automix, ujifute kwenye orodha", "When Automix finishes a song, remove it from the list")}</label>
   <label class="chk"><input type="checkbox" id="amTag" ${LS.mx_tagmix !== "0" ? "checked" : ""}> ${L("Sauti ya MASSAI MIX kila wimbo mpya", "MASSAI MIX voice on every new song")}</label>

@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.6.0",
+ "version": "2.6.1",
  "date": "2026-12-20",
- "size": 13283096,
- "zip": "MASSAI_MIX_v2.6.0.zip",
+ "size": 13283262,
+ "zip": "MASSAI_MIX_v2.6.1.zip",
  "notes": [
-  "AUTOMIX: chagua deki (1, 2, 3, 4 au zote kwa zamu A-B-C-D); panga orodha kwa BPM, Key, Aina (genre), Msanii, Jina au Nasibu; aina ya wimbo inasomwa kutoka tag ya MP3 na unaweza kuiandika mwenyewe"
+  "Automix: deki zote (A-B-C-D) zinapokezana nyimbo kwenye DJ, PLAYER na VIDEO, ikiwa na crossfade au bila"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "8956c182080f0a63",
+   "h": "5c0959bd7bdbe728",
    "s": 4250
   },
   {
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "7806a5bfe8d69b76",
+   "h": "d201e2e0ccc34fce",
    "s": 11011
   },
   {
@@ -410,8 +410,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "aee7e896b8486b0c",
-   "s": 131664
+   "h": "d7917f6724f31864",
+   "s": 131830
   },
   {
    "p": "js/video.js",
