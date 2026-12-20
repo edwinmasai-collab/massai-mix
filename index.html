@@ -349,6 +349,11 @@ html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e
 .vwin .vwh button{background:none;border:0;color:#ddd;font-size:15px;padding:0 6px;cursor:pointer}.vwin .vstage{border-radius:0;border:0;box-shadow:none}
 .vb{font-size:.9em}
 @media (min-width:821px){.player.vview{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr)!important}.player.vview .vstage.big{height:auto;aspect-ratio:16/9;max-height:calc(100vh - 170px)}}
+
+.vsub{position:absolute;left:4%;right:4%;bottom:7%;z-index:5;text-align:center;pointer-events:none}
+.vsub span{display:inline-block;padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.55);color:#fff;font-family:Rajdhani,Arial,sans-serif;font-weight:700;line-height:1.25;text-shadow:0 0 3px #000,0 2px 4px #000,1px 1px 0 #000,-1px -1px 0 #000}
+.vsub[data-size=s] span{font-size:clamp(13px,1.6vw,20px)}.vsub[data-size=m] span{font-size:clamp(15px,2.2vw,28px)}.vsub[data-size=l] span{font-size:clamp(18px,3vw,38px)}.vsub[data-size=xl] span{font-size:clamp(22px,4vw,52px)}
+.vwin .vsub span{font-size:13px}
 </style>
 </head>
 <body>
@@ -393,7 +398,7 @@ html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e
 
 <!-- library drawer -->
 <aside class="drawer" id="lib">
- <div class="dh"><h2>🎵 <span data-t="lib">Maktaba</span></h2><label class="btn sm">＋ <span data-t="addsongs">Ongeza nyimbo</span><input type="file" id="addIn" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.wma,.webm,.mp4,.m4v,.mov,.mkv,.3gp,.avi" multiple hidden></label>
+ <div class="dh"><h2>🎵 <span data-t="lib">Maktaba</span></h2><label class="btn sm">＋ <span data-t="addsongs">Ongeza nyimbo</span><input type="file" id="addIn" accept="audio/*,video/*,.srt,.vtt,.ass,.ssa,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.wma,.webm,.mp4,.m4v,.mov,.mkv,.3gp,.avi" multiple hidden></label>
   <label class="btn sm ghost hide-m">📁<input type="file" id="addDir" webkitdirectory multiple hidden></label><button class="x" id="libX">✕</button></div>
  <div class="target hide" id="libTarget"></div>
  <div class="ltabs" id="libTabs"></div>
@@ -418,6 +423,7 @@ html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e
 <script src="js/skins2.js"></script>
 <script src="js/groove.js"></script>
 <script src="js/video.js"></script>
+<script src="js/subs.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

@@ -1,17 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.7.0",
+ "version": "2.8.0",
  "date": "2026-12-20",
- "size": 13287675,
- "zip": "MASSAI_MIX_v2.7.0.zip",
+ "size": 19642029,
+ "zip": "MASSAI_MIX_v2.8.0.zip",
  "notes": [
-  "Automix: wimbo unaofuata unapakiwa mapema kwenye deki inayofuata (A-B-C-D) - mpito ni papo hapo, hakuna kusimama; wimbo ukishindwa unarukwa; crossfade 'bila' inafanya kazi; video na faili kubwa zinapakia haraka sana"
+  "SUBTITLE: zinasomwa ndani ya MKV na kutoka faili .srt .vtt .ass (kitufe 💬); nyimbo zinapakia mara 3-5 haraka zaidi; intro ya PC kwa ubora wa Full HD inajaa skrini; PC: Install na Uninstall kwenye Control Panel / Apps"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "76dc9bd9d88add9a",
-   "s": 44644
+   "h": "56203644b46d35c1",
+   "s": 45308
   },
   {
    "p": "manifest.webmanifest",
@@ -20,8 +20,8 @@
   },
   {
    "p": "sw.js",
-   "h": "fb9f17fbfa26428c",
-   "s": 4589
+   "h": "c769e27443c2a523",
+   "s": 4604
   },
   {
    "p": "assets/icon-192.png",
@@ -45,8 +45,8 @@
   },
   {
    "p": "assets/intro_land.mp4",
-   "h": "4e0687fb91c5b1d9",
-   "s": 4453414
+   "h": "c419a499c99b3b5d",
+   "s": 10788963
   },
   {
    "p": "assets/demos/list.json",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "d426fa85b48759d8",
+   "h": "a7de204626216bb7",
    "s": 11184
   },
   {
@@ -409,14 +409,19 @@
    "s": 77426
   },
   {
+   "p": "js/subs.js",
+   "h": "422b19b2105e9d33",
+   "s": 14299
+  },
+  {
    "p": "js/ui.js",
-   "h": "4a629ee2728d83e0",
-   "s": 135451
+   "h": "55032ac1dee19169",
+   "s": 138934
   },
   {
    "p": "js/video.js",
-   "h": "174c56c1c08cc33c",
-   "s": 5607
+   "h": "54bd1ebf705c1d6c",
+   "s": 5951
   },
   {
    "p": "version.json"

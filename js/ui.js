@@ -20,34 +20,50 @@ async function refreshTracks() { TRACKS = (await DB.all("tracks").catch(() => []
 const TR = id => TRACKS.find(t => t.id === id);
 function parseName(n) { const base = n.replace(/\.[^.]+$/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim(); const m = base.split(/\s+-\s+|\s+–\s+/); return m.length > 1 ? { artist: m[0].trim(), title: m.slice(1).join(" - ").trim() } : { artist: "", title: base }; }
 // decoded sound kept as 16-bit PCM: a video (or a very big file) opens in a moment the next time
+let QUOTA = 0; if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => QUOTA = x.quota || 0).catch(() => {});
+const PCM_CAP = () => Math.min(IS_PHONE() ? 1.2e9 : 4e9, QUOTA ? QUOTA * 0.4 : 1e9);
+function pcmLru(id, bytes) { let l = []; try { l = JSON.parse(LS.mx_pcmlru || "[]"); } catch (e) {} l = l.filter(x => x[0] !== id); if (bytes) l.push([id, bytes]); let tot = l.reduce((a, x) => a + x[1], 0);
+ while (tot > PCM_CAP() && l.length > 1) { const [old, b] = l.shift(); tot -= b; if (Engine.decks.some(d => d.track && d.track.id === old)) { l.push([old, b]); continue; } DB.del("blobs", old + "#pcm").catch(() => {}); const t = TR(old); if (t) { delete t.pcm; DB.put("tracks", null, t).catch(() => {}); } }
+ LS.mx_pcmlru = JSON.stringify(l); }
+const pcmWanted = (t, size) => !!t && (!IS_PHONE() || t.video || size > 25e6);
 async function pcmSave(id, b) { try { const ch = b.numberOfChannels, n = b.length, out = new Int16Array(ch * n);
   for (let c = 0; c < ch; c++) { const d = b.getChannelData(c), o = c * n; for (let i = 0; i < n; i++) { const v = d[i]; out[o + i] = v >= 1 ? 32767 : v <= -1 ? -32768 : v * 32767 | 0; } if (c === 0) await new Promise(r => setTimeout(r, 0)); }
-  const head = new Uint32Array([0x4d50434d, b.sampleRate, ch, n]); await DB.put("blobs", id + "#pcm", new Blob([head, out], { type: "application/octet-stream" })); } catch (e) {} }
+  const head = new Uint32Array([0x4d50434d, b.sampleRate, ch, n]); await DB.put("blobs", id + "#pcm", new Blob([head, out], { type: "application/octet-stream" })); pcmLru(id, out.byteLength + 16);
+  const t = TR(id); if (t && !t.pcm) { t.pcm = 1; DB.put("tracks", null, t).catch(() => {}); } } catch (e) {} }
 async function pcmLoad(id) { try { const bl = await DB.blob(id + "#pcm"); if (!bl) return null; const ab = await bl.arrayBuffer(), h = new Uint32Array(ab, 0, 4); if (h[0] !== 0x4d50434d) return null;
   const sr = h[1], ch = h[2], n = h[3], pcm = new Int16Array(ab, 16, ch * n), b = Engine.ctx.createBuffer(ch, n, sr);
   for (let c = 0; c < ch; c++) { const d = b.getChannelData(c), o = c * n; for (let i = 0; i < n; i++) d[i] = pcm[o + i] / 32768; } return b; } catch (e) { return null; } }
 async function decodeBlob(blob) { Engine.init(); const ab = await blob.arrayBuffer(); return await new Promise((res, rej) => { const p = Engine.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
 async function getBuffer(id) {
  if (bufCache.has(id)) { const b = bufCache.get(id); bufCache.delete(id); bufCache.set(id, b); return b; }
- const t = TR(id); let blob = t && (t.video || t.pcm) && await DB.blob(id + "#pcm").then(x => !!x).catch(() => false) ? null : await DB.blob(id);
- if (!blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); const r = await fetch(t.src); if (!r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
- let b = (t && (t.video || t.pcm)) ? await pcmLoad(id) : null;
- if (!b) { if (!blob) throw new Error("missing"); b = await decodeBlob(blob); if (t && (t.video || blob.size > 25e6)) { t.pcm = 1; DB.put("tracks", null, t).catch(() => {}); setTimeout(() => pcmSave(id, b), 50); } }
+ const t = TR(id); let b = t && t.pcm ? await pcmLoad(id) : null; let blob = b ? null : await DB.blob(id);
+ if (b) pcmLru(id, b.length * b.numberOfChannels * 2 + 16);
+ if (!b && !blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); const r = await fetch(t.src); if (!r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
+ if (!b) { if (!blob) throw new Error("missing"); b = await decodeBlob(blob); if (pcmWanted(t, blob.size)) setTimeout(() => pcmSave(id, b), 50); }
  if (t && !t.peaks) { t.peaks = Analyze.peaks(b, 1000); t.dur = b.duration; if (!t.rms) t.rms = Analyze.rms(b); DB.put("tracks", null, t).catch(() => {}); }
  if (t && t.key == null) { try { const k = Analyze.key(b); t.key = k.k; t.kmode = k.m; DB.put("tracks", null, t).catch(() => {}); } catch (e) {} }
  bufCache.set(id, b); const keep = new Set(Engine.decks.map(d => d.track && d.track.id)); if (Auto.plan) keep.add(Auto.plan.id); const lim = IS_PHONE() ? 3 : NDECKS + 2; for (const k of bufCache.keys()) { if (bufCache.size <= lim) break; if (!keep.has(k)) bufCache.delete(k); }
  return b;
 }
 async function importFiles(list, kind = "song", extra = {}) {
- const files = [...list].filter(f => /^audio\//.test(f.type) || isVideoFile(f) || /\.(mp3|m4a|aac|wav|ogg|opus|flac|wma|webm|amr|3gp)$/i.test(f.name)); if (!files.length) return toast(L("Hakuna faili la sauti wala video", "No audio or video files"));
- let ok = 0;
+ const subFiles = [...list].filter(f => SUB_RE.test(f.name));
+ const files = [...list].filter(f => !SUB_RE.test(f.name) && (/^audio\//.test(f.type) || isVideoFile(f) || /\.(mp3|m4a|aac|wav|ogg|opus|flac|wma|webm|amr|3gp)$/i.test(f.name)));
+ if (!files.length && subFiles.length) { const d = curDeck(); if (d.track && d.track.video) { let n = 0; for (const sf of subFiles) { try { n += await Subs.addFile(d.track.id, sf); } catch (e) {} } return toast(n ? "💬 " + L("Subtitle imeongezwa kwenye ", "Subtitle added to ") + d.track.title : "✖ " + L("Subtitle haikusomeka", "Subtitle could not be read"), 4000); } return toast(L("Cheza video kwanza, kisha ongeza subtitle yake", "Play a video first, then add its subtitle"), 4000); }
+ if (!files.length) return toast(L("Hakuna faili la sauti wala video", "No audio or video files"));
+ let ok = 0; const vids = [];
  for (let i = 0; i < files.length; i++) { const f = files[i]; prog(L("Inaongeza ", "Adding ") + (i + 1) + "/" + files.length + ": " + f.name, i / files.length);
   try { const vid = isVideoFile(f); if (vid && IS_PHONE() && f.size > 700e6) { toast("✖ " + f.name + L(": video ni kubwa mno kwa simu (zaidi ya MB 700)", ": video too big for a phone (over 700 MB)"), 4000); continue; }
-   const buf = await decodeBlob(f); const nm = parseName(f.name); if (vid) extra = Object.assign({}, extra, { pcm: 1 }); extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }, { genre: vid ? "" : await readGenre(f) }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+   const buf = await decodeBlob(f); const nm = parseName(f.name);  extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }, { genre: vid ? "" : await readGenre(f) }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
    const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), first: Analyze.lastFirst || 0, rms: Analyze.rms(buf), peaks: Analyze.peaks(buf, 1000), ...(() => { try { const k = Analyze.key(buf); return { key: k.k, kmode: k.m }; } catch (e) { return {}; } })(), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
-   await DB.addTrack(meta, f); bufCache.set(id, buf); if (vid) await pcmSave(id, buf); ok++; } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
+   if (vid && (/\.mkv$/i.test(f.name) || /matroska/i.test(f.type))) meta.mkv = 1;
+   await DB.addTrack(meta, f); bufCache.set(id, buf); if (pcmWanted(meta, f.size)) await pcmSave(id, buf); ok++; if (vid) vids.push({ id, f, base: f.name.replace(/\.[^.]+$/, "").toLowerCase() }); } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
  }
  prog(); await refreshTracks(); renderLib(); if (MODE === "player") renderQueue(); if (ok) toast("✔ " + ok + L(" nyimbo/video zimeongezwa", " songs/videos added"));
+ // subtitle files picked together with the videos go to the video with the same name
+ for (const sf of subFiles) { let b = sf.name.replace(SUB_RE, "").toLowerCase(); const v = vids.find(x => x.base === b) || vids.find(x => x.base === b.replace(/\.[a-z]{2,3}(-[a-z]{2})?$/, "")) || vids.find(x => b.startsWith(x.base)) || (vids.length === 1 ? vids[0] : null);
+  if (v) { try { await Subs.addFile(v.id, sf); toast("💬 " + L("Subtitle imeunganishwa na ", "Subtitle attached to ") + sf.name, 3000); } catch (e) {} } }
+ // MKV videos: look for their own subtitles quietly in the background
+ for (const v of vids) if (/\.mkv$/i.test(v.f.name) || /matroska/i.test(v.f.type)) Subs.scanMKV(v.id, v.f, true).then(n => { if (n) toast("💬 " + n + L(" subtitle zimepatikana ndani ya ", " subtitles found inside ") + v.f.name, 4000); });
 }
 async function ensureDemos() {
  if (LS.mx_demos === "3") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
@@ -59,7 +75,7 @@ async function ensureDemos() {
 }
 async function loadToDeck(i, id, quiet) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
- try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) return; d.load(b, t); d.zoom = zoomPeaks(b); prog(); deckUI(i, true); if (!quiet) Media.meta();
+ try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) return; d.load(b, t); d.zoom = b._zoom || (b._zoom = zoomPeaks(b)); prog(); deckUI(i, true); if (!quiet) Media.meta();
   toast((quiet ? "⏭ " + L("Inayofuata - ", "Up next - ") : "💿 ") + (L("DEKI ", "DECK ") + "ABCD"[i]) + ": " + t.title, quiet ? 2500 : 2000); } catch (e) { prog(); if (!quiet) toast("✖ " + L("Imeshindwa kupakia: ", "Could not load: ") + t.title); }
 }
 function zoomPeaks(b) { const sr = b.sampleRate, per = Math.floor(sr / 60), n = Math.floor(b.length / per), out = new Float32Array(n * 2), d0 = b.getChannelData(0), d1 = b.numberOfChannels > 1 ? b.getChannelData(1) : d0; let lp = 0;
@@ -290,6 +306,10 @@ function nextIndex(dir = 1) { const q = queue(); if (!q.length) return -1; const
  if (SHUFFLE && q.length > 1) { let n; do { n = Math.floor(Math.random() * q.length); } while (n === qIdx); return n; }
  let n = qIdx + dir; if (n >= q.length) n = auto && REPEAT === "off" ? -1 : 0; if (n < 0) n = dir < 0 ? q.length - 1 : -1; return n; }
 // automatic move to the next song (used by AUTOMIX and the PLAYER)
+const Warm = { busy: false, tick() { if (this.busy || IS_PHONE() || LS.mx_warm === "0" || document.hidden) return; if (!Engine.ctx || performance.now() < 20000 || Engine.decks.some(d => d.playing || d._loading)) return;
+  const t = TRACKS.find(x => !x.pcm && !x.video && !x._warmFail); if (!t) return; this.busy = true;
+  (async () => { try { let bl = await DB.blob(t.id); if (!bl) { t._warmFail = 1; return; } Engine.init(); const b = await decodeBlob(bl); await pcmSave(t.id, b); } catch (e) { t._warmFail = 1; } finally { this.busy = false; } })(); } };
+setInterval(() => Warm.tick(), 4000);
 // get the next song ready on the next deck (like a DJ) so the change is instant
 function planNext() { if (!(MODE === "player" || Auto.on)) { Auto.plan = null; return; } const q = queue(); const n = nextIndex(1); if (n < 0) { Auto.plan = null; return; }
  const id = q[n], pool = amPool(), from = curDeck(); let deck = -1;
@@ -337,7 +357,7 @@ function autoTick() {
 }
 let SKIN = LS.mx_skin || "walkman";
 function vPlayer() {
- const left = PVIEW === "video" ? `<div><div class="skins" id="vopts"><button data-vo="add">＋ ${L("Ongeza video", "Add videos")}</button><button data-vo="fit">${LS.mx_vfit === "contain" ? "⤢ " + L("Jaza skrini", "Fill screen") : "⤡ " + L("Video nzima", "Whole video")}</button><button data-vo="full">⛶ ${L("Skrini nzima", "Full screen")}</button><button data-vo="only" class="${LS.mx_vonly === "1" ? "on" : ""}">🎬 ${L("Video tu kwenye orodha", "Videos only in the list")}</button></div>${Vid.screenHTML("big")}</div>`
+ const left = PVIEW === "video" ? `<div><div class="skins" id="vopts"><button data-vo="add">＋ ${L("Ongeza video", "Add videos")}</button><button data-vo="fit">${LS.mx_vfit === "contain" ? "⤢ " + L("Jaza skrini", "Fill screen") : "⤡ " + L("Video nzima", "Whole video")}</button><button data-vo="full">⛶ ${L("Skrini nzima", "Full screen")}</button><button data-vo="cc">💬 Subtitle</button><button data-vo="only" class="${LS.mx_vonly === "1" ? "on" : ""}">🎬 ${L("Video tu kwenye orodha", "Videos only in the list")}</button></div>${Vid.screenHTML("big")}</div>`
   : `<div><div class="skins" id="skins">${SKINS.map(s => `<button data-skin="${s.k}" class="${SKIN === s.k ? "on" : ""}">${esc(s.n[LANG === "en" ? 1 : 0])}</button>`).join("")}</div><div class="stage" id="stage"></div></div>`;
  return `<div class="player${PVIEW === "video" ? " vview" : ""}">${left}
  <div><div class="pinfo"><h2 id="pTitle">MASSAI MIX</h2><p id="pArtist">DJ PLAYER</p></div>
@@ -352,9 +372,10 @@ function afterPlayer() {
  bindWidgets($("view"));
  if (PVIEW === "video") { Vid.layout(); const vs = document.querySelector(".vstage.big"); if (vs) vs.ondblclick = () => Vid.full(vs);
   $("vopts").onclick = e => { const b = e.target.closest("[data-vo]"); if (!b) return; const k = b.dataset.vo;
-   if (k === "add") { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = "video/*,.mp4,.m4v,.mov,.mkv,.webm,.3gp,.avi"; inp.onchange = () => importFiles(inp.files); inp.click(); }
+   if (k === "add") { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = "video/*,.mp4,.m4v,.mov,.mkv,.webm,.3gp,.avi,.srt,.vtt,.ass,.ssa"; inp.onchange = () => importFiles(inp.files); inp.click(); }
    else if (k === "fit") { LS.mx_vfit = LS.mx_vfit === "contain" ? "cover" : "contain"; Vid.layout(); b.textContent = LS.mx_vfit === "contain" ? "⤢ " + L("Jaza skrini", "Fill screen") : "⤡ " + L("Video nzima", "Whole video"); }
    else if (k === "full") Vid.full(document.querySelector(".vstage.big"));
+   else if (k === "cc") Subs.menu(curDeck());
    else if (k === "only") { LS.mx_vonly = LS.mx_vonly === "1" ? "0" : "1"; if (LS.mx_vonly === "1") { const v = TRACKS.filter(t => t.video).map(t => t.id); if (!v.length) { LS.mx_vonly = "0"; toast(L("Bado hakuna video kwenye maktaba. Bonyeza ＋ Ongeza video.", "No videos in the library yet. Press ＋ Add videos.")); } else { Q = v; qIdx = 0; saveQ(); toast("🎬 " + v.length + L(" video kwenye orodha", " videos in the list")); } } else { Q = []; saveQ(); } b.classList.toggle("on", LS.mx_vonly === "1"); renderQueue(); } };
  } else { Skin.render($("stage"), SKIN, curInfo()); bindStage(); }
  if ($("skins")) $("skins").onclick = e => { const b = e.target.closest("[data-skin]"); if (!b) return; SKIN = LS.mx_skin = b.dataset.skin; document.querySelectorAll("[data-skin]").forEach(x => x.classList.toggle("on", x === b)); Skin.render($("stage"), SKIN, curInfo()); };
@@ -879,8 +900,9 @@ function loop(ts) {
 
 // =================================================================== INTRO + BOOT
 function playIntro() { return new Promise(res => { const f = $("intro"), v = $("introV"); let done = false;
- v.src = IS_PHONE() ? "assets/intro.mp4" : "assets/intro_land.mp4"; if (!IS_PHONE()) v.onerror = () => { v.onerror = null; v.src = "assets/intro.mp4"; v.play().catch(() => {}); };
- const end = () => { if (done) return; done = true; v.pause(); f.style.transition = "opacity .5s"; f.style.opacity = 0; setTimeout(() => { f.classList.remove("on"); res(); }, 500); };
+ v.src = IS_PHONE() ? "assets/intro.mp4" : "assets/intro_land.mp4"; if (!IS_PHONE()) { v.style.objectFit = "cover"; v.onerror = () => { v.onerror = null; v.src = "assets/intro.mp4"; v.style.objectFit = "contain"; v.play().catch(() => {}); }; }
+ const host = window.chrome && chrome.webview; if (host && !IS_PHONE()) try { host.postMessage("intro:1"); } catch (e) {}   // PC program: the intro covers the whole screen
+ const end = () => { if (done) return; done = true; v.pause(); if (host && !IS_PHONE()) try { host.postMessage("intro:0"); } catch (e) {} f.style.transition = "opacity .5s"; f.style.opacity = 0; setTimeout(() => { f.classList.remove("on"); res(); }, 500); };
  v.onended = end; $("introSkip").onclick = () => { Engine.init(); end(); };
  const start = () => { Engine.init(); $("introTap").style.display = "none"; v.currentTime = 0; v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(end); }); };
  v.muted = false; v.play().then(() => { $("introTap").style.display = "none"; }).catch(() => { $("introTap").style.display = "flex"; $("introTap").onclick = start; });

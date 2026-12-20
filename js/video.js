@@ -23,11 +23,12 @@ const Vid = {
       if (d.playing && !d._touch) { const r = Math.max(0.25, Math.min(4, Math.abs(d.speed) || 1)); if (Math.abs(v.playbackRate - r) > 0.01) v.playbackRate = r; if (v.paused) v.play().catch(() => {}); if (Math.abs(v.currentTime - want) > 0.3) v.currentTime = want; }
       else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - want) > 0.06 && !v.seeking) v.currentTime = Math.max(0, want); } }
     const box = this.box(); if (!box) return;
-    let any = false;
+    let any = false, main = null, best = 0;
     for (const d of Engine.decks) { const v = d._v; if (!v || !v._id || v.parentNode !== box) continue; let o;
       if (MODE === "player") o = d === curDeck() ? 1 : (d.playing ? Math.min(1, d.fader.gain.value / 0.75) : 0);
       else o = d.playing || d === Engine.decks.find(x => x._v && x._v._id) ? Math.min(1, d.fader.gain.value * d.xfGain.gain.value / 0.7) : 0;
-      v.style.opacity = o.toFixed(2); v.style.zIndex = d === curDeck() ? 2 : 1; if (o > 0.05) any = true; }
+      v.style.opacity = o.toFixed(2); v.style.zIndex = d === curDeck() ? 2 : 1; if (o > 0.05) any = true; if (o > best) { best = o; main = d; } }
+    if (typeof Subs !== "undefined") Subs.frame(box, main);
     const fb = box.querySelector(".vfall"); if (fb) fb.style.opacity = any ? 0 : 1;
     const lv = Engine.level(), ring = box.querySelector(".vfall .vring"); if (ring) ring.style.transform = `scale(${1 + lv * 0.25})`;
   },
@@ -35,16 +36,16 @@ const Vid = {
   // put every deck's video into the visible screen
   layout() { const box = this.box(); if (!box) return; for (const d of Engine.decks) { const v = d._v; if (v && v._id) { if (v.parentNode !== box) box.appendChild(v); v.style.objectFit = LS.mx_vfit === "contain" ? "contain" : "cover"; } }
     const f = box.querySelector(".vfall"); if (f) { const i = curInfo(); f.querySelector("b").textContent = i.title; f.querySelector("small").textContent = i.artist || ""; } },
-  screenHTML(extra = "") { const i = curInfo(); return `<div class="vstage ${extra}"><div class="vfall"><img src="${artPic()}" alt=""><div class="vring"></div><div class="vt"><b>${esc(i.title)}</b><small>${esc(i.artist || "")}</small><em>${L("Wimbo huu hauna video - unacheza sauti", "This track has no video - audio only")}</em></div></div></div>`; },
+  screenHTML(extra = "") { const i = curInfo(); return `<div class="vstage ${extra}"><div class="vfall"><img src="${artPic()}" alt=""><div class="vring"></div><div class="vt"><b>${esc(i.title)}</b><small>${esc(i.artist || "")}</small><em>${L("Wimbo huu hauna video - unacheza sauti", "This track has no video - audio only")}</em></div></div><div class="vsub"></div></div>`; },
   full(el) { el = el || this.box(); if (!el) return; try { if (document.fullscreenElement) document.exitFullscreen(); else (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch (e) {} },
   // floating VIDEO MIX window for DJ mode (projector / second screen in fullscreen)
   toggleWin(force) { let w = $("vwin"); const on = force != null ? force : !w;
     if (!on) { if (w) { [...w.querySelectorAll("video")].forEach(v => v.remove()); w.remove(); } return; }
     if (w) return; w = document.createElement("div"); w.id = "vwin"; w.className = "vwin";
-    w.innerHTML = `<div class="vwh"><b>📺 VIDEO MIX</b><span><button data-vw="fit" title="Fit">⤢</button><button data-vw="full" title="Full screen">⛶</button><button data-vw="x">✕</button></span></div>${this.screenHTML()}`;
+    w.innerHTML = `<div class="vwh"><b>📺 VIDEO MIX</b><span><button data-vw="cc" title="Subtitle">💬</button><button data-vw="fit" title="Fit">⤢</button><button data-vw="full" title="Full screen">⛶</button><button data-vw="x">✕</button></span></div>${this.screenHTML()}`;
     document.body.appendChild(w); this.layout();
     w.querySelector(".vwh").onpointerdown = e => { if (e.target.closest("button")) return; const r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; const mv = ev => { w.style.left = Math.max(0, Math.min(innerWidth - 120, ev.clientX - ox)) + "px"; w.style.top = Math.max(0, Math.min(innerHeight - 60, ev.clientY - oy)) + "px"; w.style.right = "auto"; w.style.bottom = "auto"; }; const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); };
-    w.onclick = e => { const b = e.target.closest("[data-vw]"); if (!b) return; const k = b.dataset.vw; if (k === "x") this.toggleWin(false); else if (k === "full") this.full(w.querySelector(".vstage")); else { LS.mx_vfit = LS.mx_vfit === "contain" ? "cover" : "contain"; this.layout(); } };
+    w.onclick = e => { const b = e.target.closest("[data-vw]"); if (!b) return; const k = b.dataset.vw; if (k === "x") this.toggleWin(false); else if (k === "cc") { const d = Engine.decks.find(x => x._v && x._v._id && x.playing) || Engine.decks.find(x => x._v && x._v._id); Subs.menu(d); } else if (k === "full") this.full(w.querySelector(".vstage")); else { LS.mx_vfit = LS.mx_vfit === "contain" ? "cover" : "contain"; this.layout(); } };
   }
 };
 

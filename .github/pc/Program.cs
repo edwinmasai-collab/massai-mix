@@ -16,6 +16,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -45,6 +46,9 @@ static class Massai
     [DllImport("user32.dll")] static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool DeleteFile(string path);
+    const string UNINST = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MASSAI MIX";
+    static string installDir, installedExe;
 
     [STAThread]
     static void Main(string[] args)
@@ -68,8 +72,29 @@ static class Massai
         serveOnly = args.Length > 0 && args[0] == "--serve";
         bool first;
         Mutex mtx = new Mutex(true, "MASSAI_MIX_PC_SINGLE", out first);
-        dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), NAME);
+        string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        dataDir = Path.Combine(la, NAME);
+        installDir = Path.Combine(la, "Programs", NAME); installedExe = Path.Combine(installDir, NAME + ".exe");
         try { Directory.CreateDirectory(dataDir); } catch { }
+        if (!serveOnly) Application.EnableVisualStyles();
+        if (args.Length > 0 && args[0] == "--uninstall") { Uninstall(first, args.Length > 1 && args[1] == "--quiet"); return; }
+        // started from a download (ZIP, Downloads, Desktop...): install or update the copy in AppData\Local\Programs, then run that one
+        if (!serveOnly && !SamePath(Application.ExecutablePath, installedExe))
+        {
+            if (!first) { Msg("MASSAI MIX iko wazi sasa hivi.\nIfunge kwanza kwa kitufe cha ⏻, kisha fungua faili hili tena ili kuisakinisha / kuisasisha."); return; }
+            bool had = File.Exists(installedExe);
+            try
+            {
+                Directory.CreateDirectory(installDir);
+                File.Copy(Application.ExecutablePath, installedExe, true);
+                DeleteFile(installedExe + ":Zone.Identifier");
+                Register(); Shortcuts(true);
+                mtx.ReleaseMutex(); mtx.Dispose();
+                Process.Start(new ProcessStartInfo(installedExe) { UseShellExecute = true, WorkingDirectory = installDir });
+                return;
+            }
+            catch (Exception ex) { Msg((had ? "Imeshindwa kusasisha MASSAI MIX iliyosakinishwa" : "Imeshindwa kusakinisha MASSAI MIX") + " (" + ex.Message + ").\nItafunguka kutoka hapa ilipo."); }
+        }
         if (!first && !serveOnly)
         {   // already open: bring its window to the front
             IntPtr h = FindWindow(null, TITLE);
@@ -93,11 +118,10 @@ static class Massai
         Thread t = new Thread(() => AcceptLoop(listener)); t.IsBackground = true; t.Start();
         if (serveOnly) { Console.WriteLine("MASSAI MIX serving " + URL); Thread.Sleep(Timeout.Infinite); return; }
 
-        Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         ui = new WindowsFormsSynchronizationContext();
         SynchronizationContext.SetSynchronizationContext(ui);
-        FirstRun();
+        if (SamePath(Application.ExecutablePath, installedExe)) { Register(); Shortcuts(false); } else FirstRun();
 
         // the native loader must be on disk BEFORE asking Windows about WebView2
         try { CoreWebView2Environment.SetLoaderDllFolderPath(LoaderDir()); } catch { }
@@ -147,6 +171,81 @@ static class Massai
     }
     static void Fallback() { if (LaunchBrowser()) Application.Run(); else Thread.Sleep(Timeout.Infinite); }
     public static void StartFallback() { if (!LaunchBrowser()) { /* keep the server alive while the default browser shows the app */ } }
+
+    static bool SamePath(string a, string b) { try { return string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); } catch { return false; } }
+
+    static string AppVersion()
+    {
+        try
+        {
+            using (Stream rs = Assembly.GetExecutingAssembly().GetManifestResourceStream(resNames.ContainsKey("js/core.js") ? resNames["js/core.js"] : "app/js/core.js"))
+            using (StreamReader r = new StreamReader(rs)) { string t = r.ReadToEnd(); int i = t.IndexOf("APP_VER = \""); if (i >= 0) { i += 11; return t.Substring(i, t.IndexOf('"', i) - i); } }
+        }
+        catch { }
+        return "3.0";
+    }
+
+    // Apps & Features / Control Panel entry with an Uninstall button (no administrator needed)
+    static void Register()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UNINST))
+            {
+                k.SetValue("DisplayName", TITLE);
+                k.SetValue("DisplayIcon", installedExe + ",0");
+                k.SetValue("DisplayVersion", AppVersion());
+                k.SetValue("Publisher", "Edwin Brown Massai");
+                k.SetValue("InstallLocation", installDir);
+                k.SetValue("UninstallString", "\"" + installedExe + "\" --uninstall");
+                k.SetValue("QuietUninstallString", "\"" + installedExe + "\" --uninstall --quiet");
+                k.SetValue("URLInfoAbout", "https://edwinmasai-collab.github.io/massai-mix/");
+                k.SetValue("HelpLink", "https://wa.me/255762083408");
+                k.SetValue("Contact", "WhatsApp +255 762 083 408 | Call/SMS +255 711 509 830 | +255 502 256");
+                k.SetValue("Comments", "MASSAI MIX - DJ PLAYER. Haters make us perfect");
+                k.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                try { k.SetValue("EstimatedSize", (int)(new FileInfo(installedExe).Length / 1024), RegistryValueKind.DWord); } catch { }
+                if (k.GetValue("InstallDate") == null) k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+            }
+        }
+        catch { }
+    }
+
+    static string DesktopLnk() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), NAME + ".lnk"); }
+    static string StartDir() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), NAME); }
+    static void Shortcuts(bool force)
+    {
+        try
+        {
+            string flag = Path.Combine(dataDir, "installed.txt");
+            if (!force && File.Exists(flag) && File.ReadAllText(flag).Trim() == installedExe && File.Exists(DesktopLnk())) return;
+            MakeShortcut(DesktopLnk(), installedExe);
+            Directory.CreateDirectory(StartDir());
+            MakeShortcut(Path.Combine(StartDir(), NAME + ".lnk"), installedExe);
+            File.WriteAllText(flag, installedExe);
+        }
+        catch { }
+    }
+
+    static void Uninstall(bool first, bool quiet)
+    {
+        if (!first) { Msg("Funga MASSAI MIX kwanza (kitufe cha ⏻), kisha jaribu kuiondoa tena."); return; }
+        bool wipe = false;
+        if (!quiet)
+        {
+            if (MessageBox.Show("Ondoa MASSAI MIX kwenye kompyuta hii?", NAME, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            DialogResult d = MessageBox.Show("Futa pia nyimbo, video, sauti na mipangilio yako?\n\nYES - futa kila kitu\nNO - acha nyimbo zibaki (ukisakinisha tena zitarudi)", NAME, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+            if (d == DialogResult.Cancel) return; wipe = d == DialogResult.Yes;
+        }
+        try { File.Delete(DesktopLnk()); } catch { }
+        try { Directory.Delete(StartDir(), true); } catch { }
+        try { Registry.CurrentUser.DeleteSubKeyTree(UNINST, false); } catch { }
+        try { File.Delete(Path.Combine(dataDir, "installed.txt")); } catch { }
+        string cmd = "/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"" + installDir + "\"" + (wipe ? " & rmdir /s /q \"" + dataDir + "\"" : "");
+        try { Process.Start(new ProcessStartInfo("cmd.exe", cmd) { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden }); } catch { }
+        if (!quiet) MessageBox.Show("MASSAI MIX imeondolewa." + (wipe ? "" : "\nNyimbo na mipangilio yako bado imehifadhiwa."), NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
 
     // first run: desktop + start menu shortcuts
     static void FirstRun()
@@ -367,6 +466,13 @@ class MainForm : Form
                 c.ContainsFullScreenElementChanged += (o, a) => SetFull(c.ContainsFullScreenElement);
                 c.WindowCloseRequested += (o, a) => Close();
                 c.DocumentTitleChanged += (o, a) => { Text = Massai.TITLE; };
+                c.WebMessageReceived += (o, a) =>
+                {
+                    string m = null; try { m = a.TryGetWebMessageAsString(); } catch { }
+                    if (m == "intro:1") SetFull(true);                                   // the intro covers the whole screen
+                    else if (m == "intro:0" && !c.ContainsFullScreenElement) SetFull(false);
+                    else if (m == "full:1") SetFull(true); else if (m == "full:0") SetFull(false);
+                };
                 wv.Source = new Uri(Massai.URL);
             }
             catch (Exception ex)
