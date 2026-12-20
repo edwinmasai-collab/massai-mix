@@ -1,17 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.4.0",
+ "version": "2.5.0",
  "date": "2026-12-20",
- "size": 13264445,
- "zip": "MASSAI_MIX_v2.4.0.zip",
+ "size": 13275002,
+ "zip": "MASSAI_MIX_v2.5.0.zip",
  "notes": [
-  "Intro mpya iliyoboreshwa kwenye simu; skins 2 mpya (Santuri ya Kioo Cheupe, Santuri ya Amber yenye taa); mionekano 2 mpya ya DJ (All-in-one XZ yenye skrini ya rangi, Controller Vinyl yenye strobe)"
+  "VIDEO: ongeza video (MP4, MOV, MKV, WEBM, 3GP) kwenye Maktaba; tab mpya ya VIDEO; video inafuata deki (play, pause, seek, pitch, loop); Automix ya video; dirisha la VIDEO MIX kwenye DJ (📺) lenye skrini nzima kwa projector"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "3b73b11e57e9d4f4",
-   "s": 42198
+   "h": "94f942173934507e",
+   "s": 44364
   },
   {
    "p": "manifest.webmanifest",
@@ -20,8 +20,8 @@
   },
   {
    "p": "sw.js",
-   "h": "a13eca4fa8f387d6",
-   "s": 4234
+   "h": "a7a2ae9b670b00ac",
+   "s": 4250
   },
   {
    "p": "assets/icon-192.png",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "6af39f6ce3427311",
+   "h": "68d8e7c782284cfa",
    "s": 11011
   },
   {
@@ -410,8 +410,13 @@
   },
   {
    "p": "js/ui.js",
-   "h": "5399f7a4c05be7fb",
-   "s": 120802
+   "h": "3fb75ead2da8904b",
+   "s": 123570
+  },
+  {
+   "p": "js/video.js",
+   "h": "174c56c1c08cc33c",
+   "s": 5607
   },
   {
    "p": "version.json"

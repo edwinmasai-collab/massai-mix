@@ -31,14 +31,15 @@ async function getBuffer(id) {
  return b;
 }
 async function importFiles(list, kind = "song", extra = {}) {
- const files = [...list].filter(f => /^audio\/|^video\/webm/.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|opus|flac|wma|webm|amr|3gp)$/i.test(f.name)); if (!files.length) return toast(L("Hakuna faili la sauti", "No audio files"));
+ const files = [...list].filter(f => /^audio\//.test(f.type) || isVideoFile(f) || /\.(mp3|m4a|aac|wav|ogg|opus|flac|wma|webm|amr|3gp)$/i.test(f.name)); if (!files.length) return toast(L("Hakuna faili la sauti wala video", "No audio or video files"));
  let ok = 0;
  for (let i = 0; i < files.length; i++) { const f = files[i]; prog(L("Inaongeza ", "Adding ") + (i + 1) + "/" + files.length + ": " + f.name, i / files.length);
-  try { const buf = await decodeBlob(f); const nm = parseName(f.name); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try { const vid = isVideoFile(f); if (vid && IS_PHONE() && f.size > 700e6) { toast("✖ " + f.name + L(": video ni kubwa mno kwa simu (zaidi ya MB 700)", ": video too big for a phone (over 700 MB)"), 4000); continue; }
+   const buf = await decodeBlob(f); const nm = parseName(f.name); extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
    const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), first: Analyze.lastFirst || 0, rms: Analyze.rms(buf), peaks: Analyze.peaks(buf, 1000), ...(() => { try { const k = Analyze.key(buf); return { key: k.k, kmode: k.m }; } catch (e) { return {}; } })(), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
    await DB.addTrack(meta, f); bufCache.set(id, buf); ok++; } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
  }
- prog(); await refreshTracks(); renderLib(); if (MODE === "player") renderQueue(); if (ok) toast("✔ " + ok + L(" nyimbo zimeongezwa", " songs added"));
+ prog(); await refreshTracks(); renderLib(); if (MODE === "player") renderQueue(); if (ok) toast("✔ " + ok + L(" nyimbo/video zimeongezwa", " songs/videos added"));
 }
 async function ensureDemos() {
  if (LS.mx_demos === "3") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
@@ -306,7 +307,9 @@ function autoTick() {
 }
 let SKIN = LS.mx_skin || "walkman";
 function vPlayer() {
- return `<div class="player"><div><div class="skins" id="skins">${SKINS.map(s => `<button data-skin="${s.k}" class="${SKIN === s.k ? "on" : ""}">${esc(s.n[LANG === "en" ? 1 : 0])}</button>`).join("")}</div><div class="stage" id="stage"></div></div>
+ const left = PVIEW === "video" ? `<div><div class="skins" id="vopts"><button data-vo="add">＋ ${L("Ongeza video", "Add videos")}</button><button data-vo="fit">${LS.mx_vfit === "contain" ? "⤢ " + L("Jaza skrini", "Fill screen") : "⤡ " + L("Video nzima", "Whole video")}</button><button data-vo="full">⛶ ${L("Skrini nzima", "Full screen")}</button><button data-vo="only" class="${LS.mx_vonly === "1" ? "on" : ""}">🎬 ${L("Video tu kwenye orodha", "Videos only in the list")}</button></div>${Vid.screenHTML("big")}</div>`
+  : `<div><div class="skins" id="skins">${SKINS.map(s => `<button data-skin="${s.k}" class="${SKIN === s.k ? "on" : ""}">${esc(s.n[LANG === "en" ? 1 : 0])}</button>`).join("")}</div><div class="stage" id="stage"></div></div>`;
+ return `<div class="player${PVIEW === "video" ? " vview" : ""}">${left}
  <div><div class="pinfo"><h2 id="pTitle">MASSAI MIX</h2><p id="pArtist">DJ PLAYER</p></div>
   <div class="seek"><canvas id="pSeek" width="900" height="110"></canvas><div class="t"><span id="pEl">0:00</span><span id="pBpm"></span><span id="pRem">0:00</span></div></div>
   <div class="pctrl"><button class="cbtn ${SHUFFLE ? "on" : ""}" id="pShuf">${ICON.shuf}</button><button class="cbtn" id="pPrev">${ICON.prev}</button><button class="cbtn big" id="pPlay">${ICON.play}</button><button class="cbtn" id="pNext">${ICON.next}</button><button class="cbtn ${REPEAT === "all" || REPEAT === "one" ? "on" : ""}" id="pRep" style="position:relative">${ICON.rep}<small>${REPEAT === "one" ? "1" : ""}</small></button></div>
@@ -316,8 +319,15 @@ function vPlayer() {
   <div class="queue"><h3>🎵 ${L("FOLENI / AUTOMIX", "QUEUE / AUTOMIX")} <span class="mu" id="qCount"></span><span class="grow"></span><button class="btn sm ghost" id="qAll">⤓ ${L("Zote", "All")}</button><button class="btn sm ghost" id="qClr">🗑</button><button class="btn sm" id="qAdd">＋</button></h3><div class="ql" id="qList"></div></div></div></div>`;
 }
 function afterPlayer() {
- bindWidgets($("view")); Skin.render($("stage"), SKIN, curInfo()); bindStage();
- $("skins").onclick = e => { const b = e.target.closest("[data-skin]"); if (!b) return; SKIN = LS.mx_skin = b.dataset.skin; document.querySelectorAll("[data-skin]").forEach(x => x.classList.toggle("on", x === b)); Skin.render($("stage"), SKIN, curInfo()); };
+ bindWidgets($("view"));
+ if (PVIEW === "video") { Vid.layout(); const vs = document.querySelector(".vstage.big"); if (vs) vs.ondblclick = () => Vid.full(vs);
+  $("vopts").onclick = e => { const b = e.target.closest("[data-vo]"); if (!b) return; const k = b.dataset.vo;
+   if (k === "add") { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = "video/*,.mp4,.m4v,.mov,.mkv,.webm,.3gp,.avi"; inp.onchange = () => importFiles(inp.files); inp.click(); }
+   else if (k === "fit") { LS.mx_vfit = LS.mx_vfit === "contain" ? "cover" : "contain"; Vid.layout(); b.textContent = LS.mx_vfit === "contain" ? "⤢ " + L("Jaza skrini", "Fill screen") : "⤡ " + L("Video nzima", "Whole video"); }
+   else if (k === "full") Vid.full(document.querySelector(".vstage.big"));
+   else if (k === "only") { LS.mx_vonly = LS.mx_vonly === "1" ? "0" : "1"; if (LS.mx_vonly === "1") { const v = TRACKS.filter(t => t.video).map(t => t.id); if (!v.length) { LS.mx_vonly = "0"; toast(L("Bado hakuna video kwenye maktaba. Bonyeza ＋ Ongeza video.", "No videos in the library yet. Press ＋ Add videos.")); } else { Q = v; qIdx = 0; saveQ(); toast("🎬 " + v.length + L(" video kwenye orodha", " videos in the list")); } } else { Q = []; saveQ(); } b.classList.toggle("on", LS.mx_vonly === "1"); renderQueue(); } };
+ } else { Skin.render($("stage"), SKIN, curInfo()); bindStage(); }
+ if ($("skins")) $("skins").onclick = e => { const b = e.target.closest("[data-skin]"); if (!b) return; SKIN = LS.mx_skin = b.dataset.skin; document.querySelectorAll("[data-skin]").forEach(x => x.classList.toggle("on", x === b)); Skin.render($("stage"), SKIN, curInfo()); };
  $("pPlay").onclick = () => { Engine.init(); const d = curDeck(); if (!d.buf) { const q = queue(); if (q.length) playIndex(Math.min(qIdx, q.length - 1)); else openLib(); return; } d.toggle(); Media.state(); };
  $("pNext").onclick = () => { Auto._manual = true; const n = nextIndex(1); Auto._manual = false; if (n >= 0) playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); };
  $("pPrev").onclick = () => { const d = curDeck(); if (d.pos() > 4) return d.seek(0); Auto._manual = true; const n = nextIndex(-1); Auto._manual = false; if (n >= 0) playIndex(n); };
@@ -377,7 +387,7 @@ function bindStage() {
   if (sc) { const tap = sc.moved < 0.08; d._touch = false; if (tap) { d._wasPlaying = !d._wasPlaying; } d.scratchEnd(); sc = null; } };
 }
 function curInfo() { const d = curDeck(), t = d && d.track; return t ? { title: t.title, artist: t.artist } : { title: "MASSAI MIX", artist: PROFILE.dj || "DJ PLAYER" }; }
-function renderPlayerInfo() { if (!$("pTitle")) return; const i = curInfo(); $("pTitle").textContent = i.title; $("pArtist").textContent = i.artist || "—"; Skin.render($("stage"), SKIN, i); const d = curDeck(); $("pBpm").textContent = d.bpm ? d.curBpm.toFixed(0) + " BPM" : ""; }
+function renderPlayerInfo() { if (!$("pTitle")) return; const i = curInfo(); $("pTitle").textContent = i.title; $("pArtist").textContent = i.artist || "—"; if ($("stage")) Skin.render($("stage"), SKIN, i); else Vid.layout(); const d = curDeck(); $("pBpm").textContent = d.bpm ? d.curBpm.toFixed(0) + " BPM" : ""; }
 function renderQueue() { const el = $("qList"); if (!el) return; const q = queue(); $("qCount").textContent = q.length;
  el.innerHTML = q.length ? q.map((id, n) => { const t = TR(id); return t ? `<div class="tr-row ${n === qIdx && curDeck().track && curDeck().track.id === id ? "now" : ""}" data-qi="${n}"><div class="cv" style="background:${hashCol(t.title)}">${n === qIdx && curDeck().playing ? "▶" : esc((t.title || "?")[0])}</div><div class="tt"><b>${t.locked ? "🔒 " : ""}${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.bpm ? " • " + Math.round(t.bpm) + " BPM" : ""}</small></div>
    <div class="ld"><button data-qm="up" title="▲">▲</button><button data-qm="dn" title="▼">▼</button><button data-qm="x" title="✕" style="color:#ff6b6b">✕</button></div></div>` : ""; }).join("") : `<div class="empty">${L("Hakuna nyimbo bado. Bonyeza ＋ Ongeza.", "No songs yet. Press ＋ Add.")}</div>`;
@@ -416,7 +426,7 @@ function renderLib() {
  const q = ($("libQ").value || "").toLowerCase();
  const list = TRACKS.filter(t => (libTab === "all" || (libTab === "demo" ? t.demo : libTab === "rec" ? t.kind === "rec" : t.kind === "song" && !t.demo)) && (!q || (t.title + " " + t.artist).toLowerCase().includes(q)));
  const nd = MODE === "dj" ? NDECKS : 2;
- $("libList").innerHTML = list.length ? list.map(t => `<div class="tr-row" draggable="${!IS_PHONE()}" data-tid="${t.id}"><div class="cv" style="background:${hashCol(t.title)}">${esc((t.title || "?")[0])}</div><div class="tt"><b>${t.locked ? '<span class="lk">🔒</span> ' : ""}${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.kind === "rec" ? " • REC" : ""}</small></div><div class="bpm">${t.bpm ? Math.round(t.bpm) + "<br>BPM" : ""}</div>
+ $("libList").innerHTML = list.length ? list.map(t => `<div class="tr-row" draggable="${!IS_PHONE()}" data-tid="${t.id}"><div class="cv" style="background:${hashCol(t.title)}">${esc((t.title || "?")[0])}</div><div class="tt"><b>${t.locked ? '<span class="lk">🔒</span> ' : ""}${t.video ? '<span class="vb">🎬</span> ' : ""}${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.kind === "rec" ? " • REC" : ""}</small></div><div class="bpm">${t.bpm ? Math.round(t.bpm) + "<br>BPM" : ""}</div>
    <div class="ld">${Array.from({ length: nd }, (_, i) => `<button data-ld="${i}" title="DECK ${"ABCD"[i]}">${"ABCD"[i]}</button>`).join("")}<button data-ld="p" title="Play">▶</button><button data-ld="q" title="Automix">＋</button></div><button class="more" data-tm="${t.id}">⋯</button></div>`).join("")
   : `<div class="empty">🎵<br>${L("Hakuna nyimbo hapa. Bonyeza ＋ Ongeza nyimbo (au buruta faili ndani).", "No songs here. Press ＋ Add songs (or drag files in).")}</div>`;
 }
@@ -600,7 +610,9 @@ addEventListener("keydown", e => { if (/INPUT|TEXTAREA|SELECT/.test(document.act
  else if (k === "h") SFX.play("horn"); else if (k === "s") SFX.play("siren"); else if (k === "escape") { closeLib(); $("sfxD").classList.remove("on"); Vis.close(); } });
 
 // =================================================================== HEADER / NAV
-function setMode(m) { MODE = m; LS.mx_mode = m; document.querySelectorAll("#modeTabs button").forEach(b => b.classList.toggle("on", b.dataset.mode === m)); render(); }
+let PVIEW = LS.mx_pview || "skin";
+function setMode(m) { if (m === "video") { PVIEW = "video"; m = "player"; Vid.toggleWin(false); } else if (m === "player") PVIEW = "skin"; LS.mx_pview = PVIEW; MODE = m; LS.mx_mode = m;
+ const eff = m === "player" && PVIEW === "video" ? "video" : m; document.querySelectorAll("#modeTabs button").forEach(b => b.classList.toggle("on", b.dataset.mode === eff)); render(); }
 $("modeTabs").onclick = e => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); };
 function renderDeckSel() { const mx = MAX_DECKS(); $("deckSel").innerHTML = `<span>${L("DEKI", "DECKS")}</span>` + Array.from({ length: mx }, (_, k) => `<button data-nd="${k + 1}" class="${NDECKS === k + 1 ? "on" : ""}">${k + 1}</button>`).join(""); $("bDecksT").textContent = L("DEKI ", "DECKS ") + NDECKS; }
 function setDecks(n) { NDECKS = Math.max(1, Math.min(MAX_DECKS(), n)); LS.mx_decks = NDECKS; renderDeckSel(); if (MODE !== "dj") setMode("dj"); else render(); }
@@ -625,7 +637,7 @@ async function toggleRec() { Engine.init();
  if (LS.mx_tagrec !== "0") setTimeout(() => Clips.drop(), 300); recBtns().forEach(b => b.classList.add("on")); recTimer = setInterval(() => { $("recT").textContent = fmtT((Date.now() - Engine.recStart) / 1000); }, 500); toast("🔴 " + L("Inarekodi mix yako...", "Recording your mix...")); }
 $("hRec").onclick = $("bRec").onclick = toggleRec;
 $("hMe").onclick = () => profileEdit(); $("hSet").onclick = () => settings(); $("hExit").onclick = () => exitApp();
-$("hLook").onclick = () => lookPanel(); $("hAm").onclick = () => automixPanel(); $("hGv").onclick = () => groovePanel(); if ($("bGv")) $("bGv").onclick = () => groovePanel();
+$("hLook").onclick = () => lookPanel(); $("hVid").onclick = () => { Engine.init(); if (MODE === "dj") Vid.toggleWin(); else setMode("video"); }; $("hAm").onclick = () => automixPanel(); $("hGv").onclick = () => groovePanel(); if ($("bGv")) $("bGv").onclick = () => groovePanel();
 function toggleFull() { const on = !document.fullscreenElement && !document.documentElement.classList.contains("full");
  try { if (window.MassaiAndroid && MassaiAndroid.fullscreen) MassaiAndroid.fullscreen(on); } catch (e) {}
  try { if (on) (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement).catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
@@ -788,7 +800,7 @@ let lastT = 0;
 setInterval(() => { if (!Engine.ctx) return; if (document.hidden) autoTick(); Media.state(); }, 300);
 function loop(ts) {
  requestAnimationFrame(loop); if (document.hidden || !Engine.ctx) return; autoTick(); if (ts - lastT < (IS_PHONE() || LS.mx_lite === "1" ? 32 : 15)) return; lastT = ts;
- if (Vis.on) Vis.draw();
+ if (Vis.on) Vis.draw(); Vid.frame();
  const hs = $("hspec"); if (hs && hs.offsetParent) { const g = hs.getContext("2d"), sp = Engine.spectrum(); g.clearRect(0, 0, hs.width, hs.height); if (sp) for (let i = 0; i < 40; i++) { const v = sp[2 + i * 5] / 255; g.fillStyle = `hsl(${350 - i * 4},90%,55%)`; g.fillRect(i * 6.5, hs.height - v * hs.height, 5, v * hs.height); } }
  if (MODE === "dj") {
   for (let i = 0; i < NDECKS; i++) { const d = Engine.decks[i]; drawJog(i); const p = d.pos(); drawOverview(document.querySelector(`[data-ov="${i}"]`), d.track, d, p, d.duration);
@@ -822,7 +834,7 @@ function playIntro() { return new Promise(res => { const f = $("intro"), v = $("
  Engine.init(); document.addEventListener("pointerdown", () => Engine.ctx && Engine.ctx.state !== "running" && Engine.ctx.resume(), { capture: true });
  try { const ub = await DB.get("kv", "__bg__"); if (ub) userBg = URL.createObjectURL(ub); } catch (e) {} applyBg(); applyLayout(); applyDjLook();
  if (LS.mx_split === "1") Engine.setSplit(true);
- await refreshTracks(); await refreshSounds(); await ensureDemos(); setMode(MODE); requestAnimationFrame(loop);
+ await refreshTracks(); await refreshSounds(); await ensureDemos(); setMode(MODE === "player" && PVIEW === "video" ? "video" : MODE); requestAnimationFrame(loop);
  if (LS.mx_introvoice !== "0") setTimeout(() => Clips.drop(LS.mx_drop === "random" ? "massai_music_mix" : undefined), 400);
  if (IS_PC && !Engine.decks[0].buf && TR("demo_sorry_singeli")) { await loadToDeck(0, "demo_sorry_singeli"); if (TR("demo_choose_your_curse")) await loadToDeck(1, "demo_choose_your_curse"); }
  renderLib(); Upd.auto();

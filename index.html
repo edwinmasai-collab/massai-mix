@@ -308,9 +308,9 @@ html.full .foot{display:none}html.full .main{bottom:0}
 .gvc.on{border-color:var(--pc);box-shadow:0 0 14px var(--pc),inset 0 0 0 1px var(--pc);background:linear-gradient(160deg,color-mix(in srgb,var(--pc) 28%,#111),#0c0d10)}
 .gvstat{font-family:Rajdhani;font-size:14px;color:#ddd}.gvstat b{color:var(--acc)}
 #hGv.on,#bGv.on{color:#ffd54a}
-@media (max-width:560px){.hdr{gap:4px;padding:0 6px}.hdr .hbtn{min-width:30px;height:32px;padding:0 4px}.hdr .hbtn svg{width:17px;height:17px}#hLang{display:none!important}.logo img{width:30px;height:30px}.logo b{font-size:14px}.clk{font-size:12px;padding:2px 5px}.hdr .tabs button{padding:0 7px!important;font-size:11px!important;letter-spacing:0!important;min-width:0!important}.hdr .tabs{padding:2px!important}#hMe{min-width:0!important;padding:0 2px!important}#hMe img{width:28px;height:28px}.logo small{display:none}}
+@media (max-width:560px){.hdr{gap:4px;padding:0 6px}.hdr .hbtn{min-width:30px;height:32px;padding:0 4px}.hdr .hbtn svg{width:17px;height:17px}#hLang{display:none!important}.logo img{width:30px;height:30px}.logo b{font-size:14px}.clk{font-size:12px;padding:2px 5px}.hdr .tabs button{padding:0 5px!important;font-size:11px!important;letter-spacing:0!important;min-width:0!important}.hdr .tabs{padding:2px!important}#hMe{min-width:0!important;padding:0 2px!important}#hMe img{width:28px;height:28px}.logo small{display:none}}
 .chk>span{flex:1;min-width:0}
-.tabs .ts{display:none}@media (max-width:1500px){.hdr .tx,.hdr .hbtn>span[data-t]{display:none}}@media (max-width:560px){.tabs .tl{display:none}.tabs .ts{display:inline}.hdr{gap:3px}.logo b{font-size:12.5px}}
+.tabs .ts{display:none}@media (max-width:1500px){.hdr .tx,.hdr .hbtn>span[data-t]{display:none}}@media (max-width:560px){.tabs .tl{display:none}.tabs .ts{display:inline}.hdr{gap:2px}.logo b{font-size:11.5px}.clk{padding:2px 3px!important;font-size:11px!important}}
 .hdr .hbtn,.hdr .logo,.hdr .clk{flex-shrink:0}#hGv,#hAm{padding:0 10px;gap:4px}
 
 /* ---- DJ controller looks (from the controller samples) */
@@ -332,6 +332,21 @@ html[data-djlook=xz] .dj .unit{background:linear-gradient(180deg,#2e3035,#1c1d21
 html[data-djlook=xz] .dj .pad{background:#141518;color:#fff;border:2px solid var(--pc,#5af);box-shadow:0 0 8px color-mix(in srgb,var(--pc,#5af) 45%,transparent),inset 0 0 6px color-mix(in srgb,var(--pc,#5af) 25%,transparent)}
 html[data-djlook=ns7] .dj .unit{background:linear-gradient(180deg,#121212,#070707);border:1px solid #262626;box-shadow:inset 0 2px 0 rgba(255,50,50,.3),inset 0 -2px 0 rgba(255,50,50,.15),0 12px 30px rgba(0,0,0,.8)}
 html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e);color:#111;border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+
+/* ---- VIDEO */
+.vstage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden;border:1px solid #222;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.vstage.big{aspect-ratio:auto;height:min(62vh,560px)}
+.vstage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .25s}
+.vstage:fullscreen{border-radius:0;border:0;height:100%}
+.vfall{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:opacity .4s;overflow:hidden}
+.vfall img{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(18px) brightness(.45)}
+.vfall .vring{position:absolute;width:38%;aspect-ratio:1;border-radius:50%;border:3px solid var(--acc);box-shadow:0 0 30px var(--glow);transition:transform .08s}
+.vfall .vt{position:relative;text-align:center;display:flex;flex-direction:column;gap:4px;padding:0 20px}.vfall .vt b{font-family:Anton,Orbitron;font-size:clamp(18px,3vw,34px);letter-spacing:1px}.vfall .vt small{color:#ccc}.vfall .vt em{font-style:normal;font-size:11px;color:#999;margin-top:6px}
+.vwin{position:fixed;right:16px;bottom:56px;width:min(420px,70vw);z-index:60;background:#0b0c0f;border:1px solid #333;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.7);overflow:hidden}
+.vwin .vwh{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;cursor:move;background:linear-gradient(180deg,#1c1e24,#121317);font-size:12px}
+.vwin .vwh button{background:none;border:0;color:#ddd;font-size:15px;padding:0 6px;cursor:pointer}.vwin .vstage{border-radius:0;border:0;box-shadow:none}
+.vb{font-size:.9em}
+@media (min-width:821px){.player.vview{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr)!important}.player.vview .vstage.big{height:auto;aspect-ratio:16/9;max-height:calc(100vh - 170px)}}
 </style>
 </head>
 <body>
@@ -342,14 +357,14 @@ html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e
 
 <header class="hdr">
  <div class="logo"><img src="assets/icon-192.png" alt=""><b>MASSAI MIX<small>DJ PLAYER</small></b></div><div class="clk" id="clk">--:--</div>
- <div class="tabs" id="modeTabs"><button data-mode="dj">DJ</button><button data-mode="player"><span class="tl">PLAYER</span><span class="ts">🎵</span></button></div>
+ <div class="tabs" id="modeTabs"><button data-mode="dj">DJ</button><button data-mode="player"><span class="tl">PLAYER</span><span class="ts">🎵</span></button><button data-mode="video"><span class="tl">VIDEO</span><span class="ts">🎬</span></button></div>
  <div class="decksel hide-m" id="deckSel"></div>
  <div class="hsp"></div>
  <canvas class="hspec" id="hspec" width="260" height="68"></canvas>
  <button class="hbtn hide-m" id="hLib" title="Maktaba"><svg viewBox="0 0 24 24"><path d="M4 6h12v2H4zm0 4h12v2H4zm0 4h8v2H4zm14-6v8.2A3 3 0 1 0 20 19V9h3V7h-5z"/></svg><span data-t="lib">Maktaba</span></button>
  <button class="hbtn hide-m" id="hSfx" title="SFX"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>SFX</button>
  <button class="hbtn hide-m" id="hMic" title="Mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></button>
- <button class="hbtn hide-m" id="hGv" data-gv-onoff="h" title="MASSAI GROOVE">🥁<span class="tx">GROOVE</span></button><button class="hbtn hide-m" id="hAm" title="Automix">⇄<span class="tx">AUTO</span></button><button class="hbtn hide-m" id="hLook" title="Mwonekano">🎨</button>
+ <button class="hbtn hide-m" id="hGv" data-gv-onoff="h" title="MASSAI GROOVE">🥁<span class="tx">GROOVE</span></button><button class="hbtn hide-m" id="hAm" title="Automix">⇄<span class="tx">AUTO</span></button><button class="hbtn hide-m" id="hLook" title="Mwonekano">🎨</button><button class="hbtn hide-m" id="hVid" title="VIDEO MIX">📺</button>
  <button class="hbtn rec hide-m" id="hRec" title="REC"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg><span id="recT">REC</span></button>
  <button class="hbtn" id="hFull" title="Full view"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg></button>
  <button class="hbtn hide-m" id="hVis" title="Visualizer"><svg viewBox="0 0 24 24"><path d="M3 21V11h3v10zm5 0V5h3v16zm5 0v-8h3v8zm5 0V8h3v13z"/></svg></button>
@@ -376,7 +391,7 @@ html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e
 
 <!-- library drawer -->
 <aside class="drawer" id="lib">
- <div class="dh"><h2>🎵 <span data-t="lib">Maktaba</span></h2><label class="btn sm">＋ <span data-t="addsongs">Ongeza nyimbo</span><input type="file" id="addIn" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.wma,.webm" multiple hidden></label>
+ <div class="dh"><h2>🎵 <span data-t="lib">Maktaba</span></h2><label class="btn sm">＋ <span data-t="addsongs">Ongeza nyimbo</span><input type="file" id="addIn" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.wma,.webm,.mp4,.m4v,.mov,.mkv,.3gp,.avi" multiple hidden></label>
   <label class="btn sm ghost hide-m">📁<input type="file" id="addDir" webkitdirectory multiple hidden></label><button class="x" id="libX">✕</button></div>
  <div class="target hide" id="libTarget"></div>
  <div class="ltabs" id="libTabs"></div>
@@ -400,6 +415,7 @@ html[data-djlook=ns7] .dj .pad{background:linear-gradient(180deg,#9a9a9a,#6e6e6e
 <script src="js/skins.js"></script>
 <script src="js/skins2.js"></script>
 <script src="js/groove.js"></script>
+<script src="js/video.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
