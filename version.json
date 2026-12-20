@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.5.0",
+ "version": "2.6.0",
  "date": "2026-12-20",
- "size": 13275002,
- "zip": "MASSAI_MIX_v2.5.0.zip",
+ "size": 13283096,
+ "zip": "MASSAI_MIX_v2.6.0.zip",
  "notes": [
-  "VIDEO: ongeza video (MP4, MOV, MKV, WEBM, 3GP) kwenye Maktaba; tab mpya ya VIDEO; video inafuata deki (play, pause, seek, pitch, loop); Automix ya video; dirisha la VIDEO MIX kwenye DJ (📺) lenye skrini nzima kwa projector"
+  "AUTOMIX: chagua deki (1, 2, 3, 4 au zote kwa zamu A-B-C-D); panga orodha kwa BPM, Key, Aina (genre), Msanii, Jina au Nasibu; aina ya wimbo inasomwa kutoka tag ya MP3 na unaweza kuiandika mwenyewe"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "a7a2ae9b670b00ac",
+   "h": "8956c182080f0a63",
    "s": 4250
   },
   {
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "68d8e7c782284cfa",
+   "h": "7806a5bfe8d69b76",
    "s": 11011
   },
   {
@@ -410,8 +410,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "3fb75ead2da8904b",
-   "s": 123570
+   "h": "aee7e896b8486b0c",
+   "s": 131664
   },
   {
    "p": "js/video.js",

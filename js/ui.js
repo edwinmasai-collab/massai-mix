@@ -35,7 +35,7 @@ async function importFiles(list, kind = "song", extra = {}) {
  let ok = 0;
  for (let i = 0; i < files.length; i++) { const f = files[i]; prog(L("Inaongeza ", "Adding ") + (i + 1) + "/" + files.length + ": " + f.name, i / files.length);
   try { const vid = isVideoFile(f); if (vid && IS_PHONE() && f.size > 700e6) { toast("✖ " + f.name + L(": video ni kubwa mno kwa simu (zaidi ya MB 700)", ": video too big for a phone (over 700 MB)"), 4000); continue; }
-   const buf = await decodeBlob(f); const nm = parseName(f.name); extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+   const buf = await decodeBlob(f); const nm = parseName(f.name); extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }, { genre: vid ? "" : await readGenre(f) }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
    const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), first: Analyze.lastFirst || 0, rms: Analyze.rms(buf), peaks: Analyze.peaks(buf, 1000), ...(() => { try { const k = Analyze.key(buf); return { key: k.k, kmode: k.m }; } catch (e) { return {}; } })(), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
    await DB.addTrack(meta, f); bufCache.set(id, buf); ok++; } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
  }
@@ -287,22 +287,32 @@ async function autoNext(fade) { const q = queue(); const n = nextIndex(1); if (n
  if (LS.mx_amdel === "1" && cur && nextId !== cur) { if (!Q.length) Q = q.slice(); Q = Q.filter(x => x !== cur); saveQ(); }
  const nq = queue(); const ni = Math.max(0, nq.indexOf(nextId)); if (LS.mx_tagmix !== "0") setTimeout(() => Clips.drop(), fade ? 1500 : 300);
  await playIndex(ni, fade, true); if (MODE === "player") renderQueue(); else if ($("amList")) renderAmList(); return true; }
+// which decks Automix may use: player view keeps A/B; DJ view follows the user's choice (one deck or all in turn)
+function amPool() { if (MODE !== "dj") return [0, 1]; const o = LS.mx_amdeck || "all", n = NDECKS; if (o === "all") return n >= 2 ? [...Array(n).keys()] : [0]; return [Math.min(+o, n - 1)]; }
+const chVol = i => { const v = KN["vol_" + i] != null ? KN["vol_" + i] : 0.85; return v * v * 1.15; };
 async function playIndex(n, fade, auto) {
  const q = queue(); if (n < 0 || n >= q.length) return; Engine.init(); qIdx = n; saveQ();
- const from = curDeck(), to = Engine.decks[fade ? 1 - Auto.active : Auto.active];
- Engine.decks[0].xfSide = "A"; Engine.decks[1].xfSide = "B";
+ const pool = amPool(), from = curDeck(); let to;
+ if (pool.length === 1) to = Engine.decks[pool[0]];
+ else if (fade && from.playing) { const k = pool.indexOf(from.i); to = Engine.decks[pool[(k + 1) % pool.length]]; }
+ else to = Engine.decks[pool.includes(Auto.active) ? Auto.active : pool[0]];
+ if (to === from && fade && from.playing) { // one deck only: fade the song out, then bring the next one in
+  const g = from.fader.gain, t = Engine.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.0001, t + 2.2); await new Promise(r => setTimeout(r, 2300));
+  await loadToDeck(to.i, q[n]); const t2 = Engine.ctx.currentTime; g.cancelScheduledValues(t2); g.setValueAtTime(0.0001, t2); g.linearRampToValueAtTime(chVol(to.i), t2 + 1.2);
+  Auto.active = to.i; Engine.setXF(to.xfSide === "B" ? 1 : to.xfSide === "A" ? 0 : 0.5); KN.xf = Engine.xf; to.play(); Media.meta(); if (MODE === "player") { renderPlayerInfo(); renderQueue(); } else deckUI(to.i, true); return; }
+ if (to !== from && pool.length > 1) { from.xfSide = from.xfSide === "B" ? "B" : "A"; to.xfSide = from.xfSide === "A" ? "B" : "A"; Engine.decks.forEach(d => { if (d !== from && d !== to && !d.playing) d.xfSide = d.i % 2 ? "B" : "A"; }); }
  await loadToDeck(to.i, q[n]);
- if (fade && from.playing) { to.fader.gain.value = 0.85 * 0.85 * 1.15;
+ if (fade && from.playing && to !== from) { to.fader.gain.value = chVol(to.i);
   if (auto && LS.mx_amsync === "1" && from.bpm && to.bpm) { const p = from.curBpm / to.bpm - 1; if (Math.abs(p) < 0.12) { to.pitchRange = Math.max(0.08, Math.abs(p) + 0.01); to.setPitch(p / to.pitchRange); } }
-  to.play(); Auto.xfading = { from, to, t0: performance.now(), dur: (+LS.mx_xfade || 8) * 1000 }; Auto.active = to.i; }
- else { if (from !== to) from.pause(); Auto.active = to.i; Engine.setXF(to.i === 0 ? 0 : 1); KN.xf = Engine.xf; to.play(); }
+  to.play(); Auto.xfading = { from, to, dir: to.xfSide === "A" ? -1 : 1, t0: performance.now(), dur: (+LS.mx_xfade || 8) * 1000 }; Auto.active = to.i; }
+ else { if (from !== to) from.pause(); Auto.active = to.i; to.fader.gain.value = chVol(to.i); Engine.setXF(to.xfSide === "A" ? 0 : 1); KN.xf = Engine.xf; to.play(); }
  Media.meta(); if (MODE === "player") { renderPlayerInfo(); renderQueue(); } else deckUI(to.i, true);
 }
 function autoTick() {
- const x = Auto.xfading; if (x) { const k = Math.min(1, (performance.now() - x.t0) / x.dur); const v = x.to.i === 0 ? 1 - k : k; Engine.setXF(v); KN.xf = v; if (k >= 1) { x.from.pause(); Auto.xfading = null; } return; }
+ const x = Auto.xfading; if (x) { const k = Math.min(1, (performance.now() - x.t0) / x.dur); const v = x.dir < 0 ? 1 - k : k; Engine.setXF(v); KN.xf = v; if (k >= 1) { x.from.pause(); Auto.xfading = null; } return; }
  if (!(MODE === "player" || Auto.on)) return; const d = curDeck(); if (!d.buf) return;
  const xf = +LS.mx_xfade || 8; const rem = d.duration - d.pos();
- if (d.playing && xf > 0 && rem <= xf && rem > 0.3 && !d._fadedFrom && REPEAT !== "one" && REPEAT !== "stop1" && nextIndex(1) >= 0) { d._fadedFrom = true; autoNext(true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); }
+ const single = amPool().length === 1 && MODE === "dj"; if (d.playing && xf > 0 && rem <= (single ? Math.min(xf, 2.6) : xf) && rem > 0.3 && !d._fadedFrom && REPEAT !== "one" && REPEAT !== "stop1" && nextIndex(1) >= 0) { d._fadedFrom = true; autoNext(true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); }
  if (!d.playing && d.offset >= d.duration - 0.1 && !d._endHandled) { d._endHandled = true; autoNext(false); setTimeout(() => d._endHandled = false, 1500); }
 }
 let SKIN = LS.mx_skin || "walkman";
@@ -396,11 +406,35 @@ function queueEdit(n, how) { if (!Q.length) Q = queue().slice(); const cur = Q[q
  if (how === "x") Q.splice(n, 1); else { const m = how === "up" ? n - 1 : n + 1; if (m < 0 || m >= Q.length) return; [Q[n], Q[m]] = [Q[m], Q[n]]; }
  qIdx = Math.max(0, Q.indexOf(cur)); saveQ(); renderQueue(); if ($("amList")) renderAmList(); }
 
+// sort the play list (one-time): by BPM, key (harmonic), genre, artist, title, or at random
+const camelot = t => t && t.key != null ? (((7 * ((t.kmode === "min" ? t.key + 3 : t.key) % 12) + 7) % 12) + 1) * 2 + (t.kmode === "min" ? 0 : 1) : 99;
+async function amSort(how) { if (!Q.length) Q = queue().slice(); const cur = Q[qIdx], T = id => TR(id) || {};
+ if (how === "genre") await scanGenres(Q);
+ const bpm = (a, b) => (T(a).bpm || 999) - (T(b).bpm || 999), txt = k => (a, b) => { const x = String(T(a)[k] || ""), y = String(T(b)[k] || ""); return !x !== !y ? (x ? -1 : 1) : x.localeCompare(y); };
+ const by = { bpm, bpmd: (a, b) => (T(b).bpm || 0) - (T(a).bpm || 0), key: (a, b) => camelot(T(a)) - camelot(T(b)) || bpm(a, b), genre: (a, b) => txt("genre")(a, b) || bpm(a, b), artist: (a, b) => txt("artist")(a, b) || txt("title")(a, b), title: txt("title") };
+ if (how === "rand") { for (let i = Q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [Q[i], Q[j]] = [Q[j], Q[i]]; } } else if (by[how]) Q.sort(by[how]);
+ qIdx = Math.max(0, Q.indexOf(cur)); if (how === "rand" || !Engine.decks.some(d => d.playing)) qIdx = 0; LS.mx_amsort = how; saveQ(); renderQueue(); renderAmList(); }
+// genre tags (ID3) for songs added before this version
+async function scanGenres(ids) { const todo = ids.map(TR).filter(t => t && t.genre === undefined); for (let i = 0; i < todo.length; i++) { const t = todo[i]; prog(L("Inasoma aina za nyimbo ", "Reading song genres ") + (i + 1) + "/" + todo.length, i / todo.length); let b = null; try { b = await DB.blob(t.id); } catch (e) {} t.genre = b ? await readGenre(b) : ""; await DB.put("tracks", null, t).catch(() => {}); } prog(); }
+const ID3G = ["Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal", "New Age", "Oldies", "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial", "Alternative", "Ska", "Death Metal", "Pranks", "Soundtrack", "Euro-Techno", "Ambient", "Trip-Hop", "Vocal", "Jazz+Funk", "Fusion", "Trance", "Classical", "Instrumental", "Acid", "House", "Game", "Sound Clip", "Gospel", "Noise", "Alt. Rock", "Bass", "Soul", "Punk", "Space", "Meditative", "Instrumental Pop", "Instrumental Rock", "Ethnic", "Gothic", "Darkwave", "Techno-Industrial", "Electronic", "Pop-Folk", "Eurodance", "Dream", "Southern Rock", "Comedy", "Cult", "Gangsta", "Top 40", "Christian Rap", "Pop/Funk", "Jungle", "Native American", "Cabaret", "New Wave", "Psychedelic", "Rave", "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk", "Acid Jazz", "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock"];
+async function readGenre(blob) { try {
+  const head = new Uint8Array(await blob.slice(0, 256 * 1024).arrayBuffer()); let g = "";
+  if (head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) { const v = head[3], size = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9]; let p = 10, end = Math.min(head.length, 10 + size);
+   while (p + 10 < end) { const id = String.fromCharCode(...head.slice(p, p + (v === 2 ? 3 : 4))); if (!/^[A-Z0-9]{3,4}$/.test(id)) break;
+    const fs = v === 2 ? (head[p + 3] << 16) | (head[p + 4] << 8) | head[p + 5] : v === 4 ? (head[p + 4] << 21) | (head[p + 5] << 14) | (head[p + 6] << 7) | head[p + 7] : (head[p + 4] << 24) | (head[p + 5] << 16) | (head[p + 6] << 8) | head[p + 7];
+    const hs = v === 2 ? 6 : 10; if (id === "TCON" || id === "TCO") { const enc = head[p + hs], raw = head.slice(p + hs + 1, p + hs + fs); g = new TextDecoder(enc === 1 || enc === 2 ? "utf-16" : enc === 3 ? "utf-8" : "latin1").decode(raw).replace(/\0/g, "").trim(); break; }
+    if (fs <= 0) break; p += hs + fs; } }
+  if (!g && blob.size > 128) { const tail = new Uint8Array(await blob.slice(blob.size - 128).arrayBuffer()); if (tail[0] === 0x54 && tail[1] === 0x41 && tail[2] === 0x47 && tail[127] < ID3G.length) g = ID3G[tail[127]]; }
+  const m = g.match(/^\((\d+)\)(.*)$/); if (m) g = m[2].trim() || ID3G[+m[1]] || ""; else if (/^\d+$/.test(g)) g = ID3G[+g] || "";
+  return g.slice(0, 40); } catch (e) { return ""; } }
+
 // AUTOMIX panel (DJ mode and header): list + options
 function automixPanel() {
  modal("⇄ AUTOMIX", `<div class="row"><button class="btn ${Auto.on ? "go" : ""}" id="amOn">${Auto.on ? "■ " + L("ZIMA AUTOMIX", "STOP AUTOMIX") : "▶ " + L("WASHA AUTOMIX", "START AUTOMIX")}</button>
    <select class="in" id="amMode" style="width:auto">${Object.entries(REPEATS).map(([k, n]) => `<option value="${k}" ${REPEAT === k ? "selected" : ""}>↻ ${n[LANG === "en" ? 1 : 0]}</option>`).join("")}</select>
    <select class="in" id="amXf" style="width:auto">${[0, 4, 8, 12, 16].map(x => `<option value="${x}" ${(+LS.mx_xfade || 8) === x ? "selected" : ""}>⇄ ${x ? x + "s" : L("bila", "none")}</option>`).join("")}</select></div>
+  <div class="grid2"><div><label class="fl">💿 ${L("DEKI ZA AUTOMIX (DJ)", "AUTOMIX DECKS (DJ)")}</label><select class="in" id="amDeck"><option value="all" ${(LS.mx_amdeck || "all") === "all" ? "selected" : ""}>${L("Zote - zinapokezana", "All - taking turns")} (${"ABCD".slice(0, NDECKS).split("").join(" → ")})</option>${Array.from({ length: NDECKS }, (_, i) => `<option value="${i}" ${LS.mx_amdeck === String(i) ? "selected" : ""}>${L("Deki ", "Deck ")}${i + 1} (${"ABCD"[i]}) ${L("tu", "only")}</option>`).join("")}</select></div>
+   <div><label class="fl">⇅ ${L("PANGA ORODHA KWA", "SORT THE LIST BY")}</label><select class="in" id="amSortSel"><option value="">— ${L("chagua", "choose")} —</option>${[["bpm", L("BPM: polepole → kasi", "BPM: slow → fast")], ["bpmd", L("BPM: kasi → polepole", "BPM: fast → slow")], ["key", L("Key (zinazopatana kimuziki)", "Key (harmonic mixing)")], ["genre", L("Aina ya muziki (genre)", "Music genre")], ["artist", L("Msanii", "Artist")], ["title", L("Jina la wimbo", "Song title")], ["rand", "🎲 " + L("Nasibu (random)", "Random")]].map(([v, n]) => `<option value="${v}" ${LS.mx_amsort === v ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>
   <label class="chk"><input type="checkbox" id="amDel" ${LS.mx_amdel === "1" ? "checked" : ""}> ${L("Wimbo ukiisha kuchezwa na Automix, ujifute kwenye orodha", "When Automix finishes a song, remove it from the list")}</label>
   <label class="chk"><input type="checkbox" id="amTag" ${LS.mx_tagmix !== "0" ? "checked" : ""}> ${L("Sauti ya MASSAI MIX kila wimbo mpya", "MASSAI MIX voice on every new song")}</label>
   <label class="chk"><input type="checkbox" id="amSync" ${LS.mx_amsync === "1" ? "checked" : ""}> ${L("Linganisha BPM ya wimbo unaoingia", "Match the BPM of the incoming song")}</label>
@@ -409,12 +443,14 @@ function automixPanel() {
   <div class="queue" style="margin:0"><div class="ql" id="amList" style="max-height:46vh"></div></div>`, true);
  renderAmList();
  $("amOn").onclick = () => { closeModal(); const b = document.querySelector('[data-act="automix"]'); if (b) b.click(); else { Auto.on = !Auto.on; if (Auto.on && !curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } };
- $("amMode").onchange = () => { REPEAT = LS.mx_repeat = $("amMode").value; }; $("amXf").onchange = () => LS.mx_xfade = $("amXf").value;
+ $("amMode").onchange = () => { REPEAT = LS.mx_repeat = $("amMode").value; };
+ $("amDeck").onchange = () => { LS.mx_amdeck = $("amDeck").value; toast("💿 " + $("amDeck").selectedOptions[0].textContent); };
+ $("amSortSel").onchange = () => { const v = $("amSortSel").value; if (v) amSort(v); }; $("amXf").onchange = () => LS.mx_xfade = $("amXf").value;
  $("amDel").onchange = () => LS.mx_amdel = $("amDel").checked ? "1" : "0"; $("amTag").onchange = () => LS.mx_tagmix = $("amTag").checked ? "1" : "0"; $("amSync").onchange = () => LS.mx_amsync = $("amSync").checked ? "1" : "0"; $("amShuf").onchange = () => { SHUFFLE = $("amShuf").checked; LS.mx_shuffle = SHUFFLE ? "1" : "0"; };
- $("amAll").onclick = () => { Q = TRACKS.map(t => t.id); saveQ(); renderAmList(); }; $("amAdd").onclick = () => { closeModal(); openLib(); }; $("amClr").onclick = () => { Q = []; qIdx = 0; saveQ(); renderAmList(); };
+ $("amAll").onclick = () => { Q = TRACKS.map(t => t.id); saveQ(); if (LS.mx_amsort && LS.mx_amsort !== "rand") amSort(LS.mx_amsort); else renderAmList(); }; $("amAdd").onclick = () => { closeModal(); openLib(); }; $("amClr").onclick = () => { Q = []; qIdx = 0; saveQ(); renderAmList(); };
 }
 function renderAmList() { const el = $("amList"); if (!el) return; const q = queue(); $("amN").textContent = q.length;
- el.innerHTML = q.map((id, n) => { const t = TR(id); return t ? `<div class="tr-row ${n === qIdx ? "now" : ""}" data-ai="${n}"><div class="cv" style="background:${hashCol(t.title)}">${n + 1}</div><div class="tt"><b>${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.bpm ? " • " + Math.round(t.bpm) + " BPM" : ""}</small></div><div class="ld"><button data-qm="up">▲</button><button data-qm="dn">▼</button><button data-qm="x" style="color:#ff6b6b">✕</button></div></div>` : ""; }).join("") || `<div class="empty">—</div>`;
+ el.innerHTML = q.map((id, n) => { const t = TR(id); return t ? `<div class="tr-row ${n === qIdx ? "now" : ""}" data-ai="${n}"><div class="cv" style="background:${hashCol(t.title)}">${n + 1}</div><div class="tt"><b>${esc(t.title)}</b><small>${esc(t.artist || "—")} • ${fmtT(t.dur)}${t.bpm ? " • " + Math.round(t.bpm) + " BPM" : ""}${t.key != null ? " • " + KEYS[t.key] + (t.kmode === "min" ? "m" : "") : ""}${t.genre ? " • " + esc(t.genre) : ""}${t.video ? " • 🎬" : ""}</small></div><div class="ld"><button data-qm="up">▲</button><button data-qm="dn">▼</button><button data-qm="x" style="color:#ff6b6b">✕</button></div></div>` : ""; }).join("") || `<div class="empty">—</div>`;
  el.querySelectorAll("[data-ai]").forEach(r => r.onclick = e => { const n = +r.dataset.ai, m = e.target.closest("[data-qm]"); if (m) return queueEdit(n, m.dataset.qm); playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); renderAmList(); }); }
 
 // =================================================================== LIBRARY DRAWER
@@ -444,11 +480,11 @@ $("libList").onclick = async e => {
 $("libList").addEventListener("dragstart", e => { const r = e.target.closest("[data-tid]"); if (r) e.dataTransfer.setData("text/massai", r.dataset.tid); });
 async function playNow(id) { const q = queue(); let n = q.indexOf(id); if (n < 0) { Q = q.concat(id); saveQ(); n = Q.length - 1; } if (MODE !== "player") setMode("player"); await playIndex(n, curDeck().playing && (+LS.mx_xfade || 0) > 0); if (IS_PHONE()) closeLib(); }
 function trackMenu(id) { const t = TR(id); if (!t) return;
- modal("🎵 " + esc(t.title), `<label class="fl">${L("Jina la wimbo", "Title")}</label><input class="in" id="tmT" value="${esc(t.title)}"><label class="fl">${L("Msanii", "Artist")}</label><input class="in" id="tmA" value="${esc(t.artist)}"><label class="fl">BPM</label><input class="in" id="tmB" type="number" step="0.1" value="${t.bpm || ""}">
+ modal("🎵 " + esc(t.title), `<label class="fl">${L("Jina la wimbo", "Title")}</label><input class="in" id="tmT" value="${esc(t.title)}"><label class="fl">${L("Msanii", "Artist")}</label><input class="in" id="tmA" value="${esc(t.artist)}"><div class="grid2"><div><label class="fl">BPM</label><input class="in" id="tmB" type="number" step="0.1" value="${t.bpm || ""}"></div><div><label class="fl">${L("Aina (genre)", "Genre")}</label><input class="in" id="tmG" list="genreList" value="${esc(t.genre || "")}" placeholder="Singeli, Bongo Fleva, Amapiano…"><datalist id="genreList">${["Singeli", "Bongo Fleva", "Amapiano", "Afrobeats", "Rhumba", "Soukous", "Gospel", "Taarab", "Reggae", "Hip-Hop", "R&B", "Soul", "Pop", "Dance", "House", "Country", "Jazz", "Zouk", "Kwaito", "Bollywood"].map(g => `<option value="${g}">`).join("")}</datalist></div></div>
   <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="tmQ">＋ ${L("Foleni", "Queue")}</button><button class="btn sm ghost" id="tmDl">⬇ ${L("Pakua", "Download")}</button><button class="btn sm ghost" id="tmLock">${t.locked ? "🔓 " + L("Ondoa kufuli", "Unlock") : "🔒 " + L("Funga kama Demo", "Lock as Demo")}</button><button class="btn sm ghost" id="tmDel" style="color:#ff6b6b">🗑 ${L("Futa", "Delete")}</button></div>
   ${t.locked ? `<p class="note">🔒 ${L("Wimbo huu umefungwa: kuufuta au kuondoa kufuli kunahitaji nenosiri.", "This song is locked: deleting or unlocking it needs the password.")}</p>` : ""}
   <div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>${L("Funga", "Close")}</button><button class="btn" id="tmSave">✔ ${L("Hifadhi", "Save")}</button></div>`);
- $("tmSave").onclick = async () => { t.title = $("tmT").value.trim() || t.title; t.artist = $("tmA").value.trim(); t.bpm = +$("tmB").value || t.bpm; await DB.put("tracks", null, t); Engine.decks.forEach(d => { if (d.track && d.track.id === id) { d.track = t; d.bpm = t.bpm; } }); closeModal(); renderLib(); render(); };
+ $("tmSave").onclick = async () => { t.title = $("tmT").value.trim() || t.title; t.artist = $("tmA").value.trim(); t.bpm = +$("tmB").value || t.bpm; t.genre = $("tmG").value.trim(); await DB.put("tracks", null, t); Engine.decks.forEach(d => { if (d.track && d.track.id === id) { d.track = t; d.bpm = t.bpm; } }); closeModal(); renderLib(); render(); };
  $("tmQ").onclick = () => { Q = queue().concat(id); saveQ(); toast("＋ " + t.title); closeModal(); renderQueue(); };
  $("tmDl").onclick = async () => { const b = await DB.blob(id); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = (t.artist ? t.artist + " - " : "") + t.title + "." + ((b.type.split("/")[1] || "mp3").replace("mpeg", "mp3").split(";")[0]); document.body.appendChild(a); a.click(); a.remove(); };
  $("tmLock").onclick = async () => { if (t.locked && !(await askPw(L("Nenosiri linahitajika kuondoa kufuli", "Password needed to unlock")))) return; t.locked = !t.locked; t.demo = t.locked ? true : t.demo && t.locked; await DB.put("tracks", null, t); await refreshTracks(); renderLib(); closeModal(); toast(t.locked ? "🔒" : "🔓"); };
@@ -563,7 +599,8 @@ view.addEventListener("click", async e => {
   case "drop": Clips.drop(); return;
   case "amlist": return automixPanel();
   case "xcurve": { const cs = ["smooth", "full", "scratch"]; Engine.xfCurve = cs[(cs.indexOf(Engine.xfCurve) + 1) % 3]; LS.mx_xcurve = Engine.xfCurve; Engine.applyXF(); b.textContent = Engine.xfCurve.toUpperCase(); return; }
-  case "automix": Auto.on = !Auto.on; b.classList.toggle("on", Auto.on); if (Auto.on) { Auto.active = Engine.decks[1].playing && !Engine.decks[0].playing ? 1 : 0; if (!curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } toast("AUTOMIX " + (Auto.on ? "ON" : "OFF")); return;
+  case "automix": Auto.on = !Auto.on; b.classList.toggle("on", Auto.on); if (!Auto.on) Engine.decks.forEach(d => d.xfSide = d.i % 2 ? "B" : "A");
+   if (Auto.on) { const pool = amPool(), pl = pool.find(i => Engine.decks[i].playing); Auto.active = pl != null ? pl : pool[0]; if (!curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } toast("AUTOMIX " + (Auto.on ? "ON" : "OFF")); return;
   case "singeli": setSingeli(!Groove._sing); return;
  }
 });
