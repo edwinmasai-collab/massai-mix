@@ -77,7 +77,7 @@ async function ensureDemos() {
 }
 async function loadToDeck(i, id, quiet) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
- try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) return; d.load(b, t); d.zoom = b._zoom || (b._zoom = zoomPeaks(b)); prog(); deckUI(i, true); if (!quiet) Media.meta();
+ try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) { prog(); return; } d.load(b, t); d.zoom = b._zoom || (b._zoom = zoomPeaks(b)); prog(); deckUI(i, true); if (!quiet) Media.meta();
   toast((quiet ? "⏭ " + L("Inayofuata - ", "Up next - ") : "💿 ") + (L("DEKI ", "DECK ") + "ABCD"[i]) + ": " + t.title, quiet ? 2500 : 2000); } catch (e) { prog(); if (!quiet) toast("✖ " + L("Imeshindwa kupakia: ", "Could not load: ") + t.title); }
 }
 function zoomPeaks(b) { const sr = b.sampleRate, per = Math.floor(sr / 60), n = Math.floor(b.length / per), out = new Float32Array(n * 2), d0 = b.getChannelData(0), d1 = b.numberOfChannels > 1 ? b.getChannelData(1) : d0; let lp = 0;
