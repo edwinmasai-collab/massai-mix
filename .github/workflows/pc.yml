@@ -1,0 +1,34 @@
+# Inajenga MASSAI MIX.exe (programu halisi ya Windows yenye dirisha lake - WebView2) kila mafaili yanapobadilishwa.
+name: Build PC EXE
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Jenga EXE
+        run: dotnet build .github/pc/MassaiMix.csproj -c Release -o out
+      - name: Funga ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "pkg/MASSAI MIX PC" | Out-Null
+          Copy-Item "out/MASSAI MIX.exe" "pkg/MASSAI MIX PC/MASSAI MIX.exe"
+          $t = "MASSAI MIX - DJ PLAYER (PC)`r`n`r`nBofya mara mbili 'MASSAI MIX.exe'. Inafunguka kwenye dirisha lake lenyewe (sio browser).`r`nKama Windows ikiuliza (SmartScreen): More info > Run anyway.`r`nKama toleo la zamani liko wazi, lifunge kwanza.`r`nNyimbo na mipangilio yako ya zamani inahamishwa yenyewe mara ya kwanza.`r`n`r`nEdwin Brown Massai (c) 2026 - HATERS MAKE US PERFECT`r`nWhatsApp +255 762 083 408 | Call/SMS +255 711 509 830 | +255 502 256`r`n"
+          Set-Content -Path "pkg/MASSAI MIX PC/SOMA KWANZA.txt" -Value $t -Encoding UTF8
+          Compress-Archive -Path "pkg/MASSAI MIX PC" -DestinationPath "MASSAI_MIX_PC.zip" -Force
+          Get-Item "out/MASSAI MIX.exe" | Select-Object Length
+      - uses: actions/upload-artifact@v4
+        with: {name: MASSAI_MIX_PC, path: MASSAI_MIX_PC.zip}
+      - name: Weka EXE kwenye Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-latest
+          name: MASSAI MIX - PC (Windows)
+          body: "Pakua MASSAI_MIX_PC.zip hapa chini, fungua, kisha bofya mara mbili MASSAI MIX.exe. Programu halisi yenye dirisha lake (WebView2). MASSAI MIX - DJ PLAYER. Edwin Brown Massai © 2026 - HATERS MAKE US PERFECT"
+          files: MASSAI_MIX_PC.zip
+          make_latest: false
