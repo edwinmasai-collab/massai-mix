@@ -69,7 +69,7 @@ jobs:
           if [ -z "$KS" ]; then echo "Hakuna ANDROID_KEYSTORE_B64 - APK imebaki na saini ya muda (debug)"; exit 0; fi
           echo "$KS" | base64 -d > massai.jks
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          if [ -z "$KSP" ]; then KSP=massai2026; echo "::warning::Weka siri ANDROID_KEYSTORE_PASS"; fi; export KSP
+          if [ -z "$KSP" ]; then echo "::error::Siri ANDROID_KEYSTORE_PASS haipo"; exit 1; fi; export KSP
           $BT/apksigner sign --ks massai.jks --ks-key-alias massai --ks-pass env:KSP --key-pass env:KSP --out signed.apk MASSAI_MIX.apk
           $BT/apksigner verify signed.apk && mv signed.apk MASSAI_MIX.apk
           rm -f massai.jks
