@@ -1,6 +1,6 @@
 // MASSAI MIX - service worker (offline + safe updates). Edwin Brown Massai, Copyright (c) 2026.
 // Data (faili, picha, mipangilio) ziko kwenye IndexedDB - service worker hii haizigusi kamwe.
-const BASE_VER="2.6.3";const BASE="massai-mix-base-"+BASE_VER;const META="massai-mix-meta";
+const BASE_VER="2.7.0";const BASE="massai-mix-base-"+BASE_VER;const META="massai-mix-meta";
 const SHELL=["./","./index.html","./version.json","./manifest.webmanifest","./sw.js","./js/core.js","./js/engine.js","./js/skins.js","./js/skins2.js","./js/groove.js","./js/video.js","./js/ui.js","./assets/icon-192.png","./assets/icon-512.png","./assets/icon-64.png","./assets/fonts/anton.woff2","./assets/fonts/orbitron-latin-700-normal.woff2","./assets/fonts/orbitron-latin-900-normal.woff2","./assets/fonts/rajdhani-latin-500-normal.woff2","./assets/fonts/rajdhani-latin-700-normal.woff2","./assets/intro.mp4"];
 const verN=v=>String(v||0).split(".").map(Number).reduce((a,x,i)=>a+(x||0)*Math.pow(1000,3-i),0);
 const abs=p=>new URL(p,self.registration.scope).href;

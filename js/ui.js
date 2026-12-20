@@ -19,15 +19,23 @@ const ICON = {
 async function refreshTracks() { TRACKS = (await DB.all("tracks").catch(() => [])).sort((a, b) => (b.demo ? 0 : 1) - (a.demo ? 0 : 1) || a.added - b.added); }
 const TR = id => TRACKS.find(t => t.id === id);
 function parseName(n) { const base = n.replace(/\.[^.]+$/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim(); const m = base.split(/\s+-\s+|\s+–\s+/); return m.length > 1 ? { artist: m[0].trim(), title: m.slice(1).join(" - ").trim() } : { artist: "", title: base }; }
+// decoded sound kept as 16-bit PCM: a video (or a very big file) opens in a moment the next time
+async function pcmSave(id, b) { try { const ch = b.numberOfChannels, n = b.length, out = new Int16Array(ch * n);
+  for (let c = 0; c < ch; c++) { const d = b.getChannelData(c), o = c * n; for (let i = 0; i < n; i++) { const v = d[i]; out[o + i] = v >= 1 ? 32767 : v <= -1 ? -32768 : v * 32767 | 0; } if (c === 0) await new Promise(r => setTimeout(r, 0)); }
+  const head = new Uint32Array([0x4d50434d, b.sampleRate, ch, n]); await DB.put("blobs", id + "#pcm", new Blob([head, out], { type: "application/octet-stream" })); } catch (e) {} }
+async function pcmLoad(id) { try { const bl = await DB.blob(id + "#pcm"); if (!bl) return null; const ab = await bl.arrayBuffer(), h = new Uint32Array(ab, 0, 4); if (h[0] !== 0x4d50434d) return null;
+  const sr = h[1], ch = h[2], n = h[3], pcm = new Int16Array(ab, 16, ch * n), b = Engine.ctx.createBuffer(ch, n, sr);
+  for (let c = 0; c < ch; c++) { const d = b.getChannelData(c), o = c * n; for (let i = 0; i < n; i++) d[i] = pcm[o + i] / 32768; } return b; } catch (e) { return null; } }
 async function decodeBlob(blob) { Engine.init(); const ab = await blob.arrayBuffer(); return await new Promise((res, rej) => { const p = Engine.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
 async function getBuffer(id) {
  if (bufCache.has(id)) { const b = bufCache.get(id); bufCache.delete(id); bufCache.set(id, b); return b; }
- let blob = await DB.blob(id); const t = TR(id);
+ const t = TR(id); let blob = t && (t.video || t.pcm) && await DB.blob(id + "#pcm").then(x => !!x).catch(() => false) ? null : await DB.blob(id);
  if (!blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); const r = await fetch(t.src); if (!r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
- if (!blob) throw new Error("missing"); const b = await decodeBlob(blob);
+ let b = (t && (t.video || t.pcm)) ? await pcmLoad(id) : null;
+ if (!b) { if (!blob) throw new Error("missing"); b = await decodeBlob(blob); if (t && (t.video || blob.size > 25e6)) { t.pcm = 1; DB.put("tracks", null, t).catch(() => {}); setTimeout(() => pcmSave(id, b), 50); } }
  if (t && !t.peaks) { t.peaks = Analyze.peaks(b, 1000); t.dur = b.duration; if (!t.rms) t.rms = Analyze.rms(b); DB.put("tracks", null, t).catch(() => {}); }
  if (t && t.key == null) { try { const k = Analyze.key(b); t.key = k.k; t.kmode = k.m; DB.put("tracks", null, t).catch(() => {}); } catch (e) {} }
- bufCache.set(id, b); const keep = new Set(Engine.decks.map(d => d.track && d.track.id)); for (const k of bufCache.keys()) { if (bufCache.size <= 4) break; if (!keep.has(k)) bufCache.delete(k); }
+ bufCache.set(id, b); const keep = new Set(Engine.decks.map(d => d.track && d.track.id)); if (Auto.plan) keep.add(Auto.plan.id); const lim = IS_PHONE() ? 3 : NDECKS + 2; for (const k of bufCache.keys()) { if (bufCache.size <= lim) break; if (!keep.has(k)) bufCache.delete(k); }
  return b;
 }
 async function importFiles(list, kind = "song", extra = {}) {
@@ -35,9 +43,9 @@ async function importFiles(list, kind = "song", extra = {}) {
  let ok = 0;
  for (let i = 0; i < files.length; i++) { const f = files[i]; prog(L("Inaongeza ", "Adding ") + (i + 1) + "/" + files.length + ": " + f.name, i / files.length);
   try { const vid = isVideoFile(f); if (vid && IS_PHONE() && f.size > 700e6) { toast("✖ " + f.name + L(": video ni kubwa mno kwa simu (zaidi ya MB 700)", ": video too big for a phone (over 700 MB)"), 4000); continue; }
-   const buf = await decodeBlob(f); const nm = parseName(f.name); extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }, { genre: vid ? "" : await readGenre(f) }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+   const buf = await decodeBlob(f); const nm = parseName(f.name); if (vid) extra = Object.assign({}, extra, { pcm: 1 }); extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }, { genre: vid ? "" : await readGenre(f) }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
    const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), first: Analyze.lastFirst || 0, rms: Analyze.rms(buf), peaks: Analyze.peaks(buf, 1000), ...(() => { try { const k = Analyze.key(buf); return { key: k.k, kmode: k.m }; } catch (e) { return {}; } })(), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
-   await DB.addTrack(meta, f); bufCache.set(id, buf); ok++; } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
+   await DB.addTrack(meta, f); bufCache.set(id, buf); if (vid) await pcmSave(id, buf); ok++; } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
  }
  prog(); await refreshTracks(); renderLib(); if (MODE === "player") renderQueue(); if (ok) toast("✔ " + ok + L(" nyimbo/video zimeongezwa", " songs/videos added"));
 }
@@ -49,10 +57,10 @@ async function ensureDemos() {
   await DB.put("tracks", null, { id: d.id, title: d.name, artist: "MASSAI MIX", dur: d.dur, bpm: d.bpm, first: d.first || 0, rms: d.rms || 0, peaks: null, added: i - 100, size: 0, type: "audio/mpeg", kind: "song", locked: true, demo: true, cues: [], src: "assets/" + d.file }).catch(() => {}); }
  LS.mx_demos = "3"; await refreshTracks();
 }
-async function loadToDeck(i, id) {
+async function loadToDeck(i, id, quiet) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
- try { prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); d.load(b, t); d.zoom = zoomPeaks(b); prog(); deckUI(i, true); Media.meta();
-  toast("💿 " + (L("DEKI ", "DECK ") + "ABCD"[i]) + ": " + t.title); } catch (e) { prog(); toast("✖ " + L("Imeshindwa kupakia wimbo", "Could not load the song")); }
+ try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) return; d.load(b, t); d.zoom = zoomPeaks(b); prog(); deckUI(i, true); if (!quiet) Media.meta();
+  toast((quiet ? "⏭ " + L("Inayofuata - ", "Up next - ") : "💿 ") + (L("DEKI ", "DECK ") + "ABCD"[i]) + ": " + t.title, quiet ? 2500 : 2000); } catch (e) { prog(); if (!quiet) toast("✖ " + L("Imeshindwa kupakia: ", "Could not load: ") + t.title); }
 }
 function zoomPeaks(b) { const sr = b.sampleRate, per = Math.floor(sr / 60), n = Math.floor(b.length / per), out = new Float32Array(n * 2), d0 = b.getChannelData(0), d1 = b.numberOfChannels > 1 ? b.getChannelData(1) : d0; let lp = 0;
  for (let i = 0; i < n; i++) { let mx = 0, lo = 0, al = 0; for (let j = i * per, e = j + per; j < e; j += 3) { const v = (d0[j] + d1[j]) * 0.5; const a = v < 0 ? -v : v; if (a > mx) mx = a; lp += 0.05 * (v - lp); lo += lp < 0 ? -lp : lp; al += a; } out[i * 2] = mx; out[i * 2 + 1] = al ? Math.min(1, lo / al * 1.7) : 0; } return out; }
@@ -282,11 +290,21 @@ function nextIndex(dir = 1) { const q = queue(); if (!q.length) return -1; const
  if (SHUFFLE && q.length > 1) { let n; do { n = Math.floor(Math.random() * q.length); } while (n === qIdx); return n; }
  let n = qIdx + dir; if (n >= q.length) n = auto && REPEAT === "off" ? -1 : 0; if (n < 0) n = dir < 0 ? q.length - 1 : -1; return n; }
 // automatic move to the next song (used by AUTOMIX and the PLAYER)
-async function autoNext(fade) { const q = queue(); const n = nextIndex(1); if (n < 0) { if (REPEAT === "stop1") { toast("⏹ " + L("Imesimama baada ya wimbo", "Stopped after the song")); } return false; }
+// get the next song ready on the next deck (like a DJ) so the change is instant
+function planNext() { if (!(MODE === "player" || Auto.on)) { Auto.plan = null; return; } const q = queue(); const n = nextIndex(1); if (n < 0) { Auto.plan = null; return; }
+ const id = q[n], pool = amPool(), from = curDeck(); let deck = -1;
+ if (pool.length > 1) { const k = pool.indexOf(from.i); deck = pool[(k + 1) % pool.length]; }
+ Auto.plan = { id, deck }; const d = deck >= 0 ? Engine.decks[deck] : null;
+ setTimeout(async () => { if (!Auto.plan || Auto.plan.id !== id) return;
+  if (d && !d.playing && !(d.track && d.track.id === id && d.buf)) { await loadToDeck(deck, id, true); if (d.buf && d.pos() > 0.2) d.seek(0); }
+  else getBuffer(id).catch(() => {}); }, 1500); }
+async function autoNext(fade, tries = 0) { if (Auto.busy) return false; const q = queue(); let n = nextIndex(1); if (Auto.plan && tries === 0) { const pi = q.indexOf(Auto.plan.id); if (pi >= 0 && REPEAT !== "one") n = pi; } if (n < 0) { if (REPEAT === "stop1") { toast("⏹ " + L("Imesimama baada ya wimbo", "Stopped after the song")); } return false; }
  const nextId = q[n], cur = curDeck().track && curDeck().track.id;
  if (LS.mx_amdel === "1" && cur && nextId !== cur) { if (!Q.length) Q = q.slice(); Q = Q.filter(x => x !== cur); saveQ(); }
  const nq = queue(); const ni = Math.max(0, nq.indexOf(nextId)); if (LS.mx_tagmix !== "0") setTimeout(() => Clips.drop(), fade ? 1500 : 300);
- await playIndex(ni, fade, true); if (MODE === "player") renderQueue(); else if ($("amList")) renderAmList(); return true; }
+ Auto.busy = true; let ok = false; try { ok = await playIndex(ni, fade, true); } finally { Auto.busy = false; }
+ if (ok === false && tries < 3) { toast("⏭ " + L("Wimbo umeshindwa kupakia, naendelea na unaofuata", "A song failed to load, moving to the next one"), 3000); qIdx = ni; return autoNext(false, tries + 1); }
+ if (MODE === "player") renderQueue(); else if ($("amList")) renderAmList(); planNext(); return true; }
 // which decks Automix may use: player view keeps A/B; DJ view follows the user's choice (one deck or all in turn)
 function amPool() { const o = LS.mx_amdeck || "all", n = NDECKS; if (o === "all") return n >= 2 ? [...Array(n).keys()] : [0]; return [Math.min(+o, n - 1)]; }
 const chVol = i => { const v = KN["vol_" + i] != null ? KN["vol_" + i] : 0.85; return v * v * 1.15; };
@@ -298,10 +316,11 @@ async function playIndex(n, fade, auto) {
  else to = Engine.decks[pool.includes(Auto.active) ? Auto.active : pool[0]];
  if (to === from && fade && from.playing) { // one deck only: fade the song out, then bring the next one in
   const g = from.fader.gain, t = Engine.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.0001, t + 2.2); await new Promise(r => setTimeout(r, 2300));
-  await loadToDeck(to.i, q[n]); const t2 = Engine.ctx.currentTime; g.cancelScheduledValues(t2); g.setValueAtTime(0.0001, t2); g.linearRampToValueAtTime(chVol(to.i), t2 + 1.2);
+  await loadToDeck(to.i, q[n]); if (!(to.track && to.track.id === q[n] && to.buf)) { g.setValueAtTime(chVol(to.i), Engine.ctx.currentTime); return false; } const t2 = Engine.ctx.currentTime; g.cancelScheduledValues(t2); g.setValueAtTime(0.0001, t2); g.linearRampToValueAtTime(chVol(to.i), t2 + 1.2);
   Auto.active = to.i; Engine.setXF(to.xfSide === "B" ? 1 : to.xfSide === "A" ? 0 : 0.5); KN.xf = Engine.xf; to.play(); Media.meta(); if (MODE === "player") { renderPlayerInfo(); renderQueue(); } else deckUI(to.i, true); return; }
  if (to !== from && pool.length > 1) { from.xfSide = from.xfSide === "B" ? "B" : "A"; to.xfSide = from.xfSide === "A" ? "B" : "A"; Engine.decks.forEach(d => { if (d !== from && d !== to && !d.playing) d.xfSide = d.i % 2 ? "B" : "A"; }); }
- await loadToDeck(to.i, q[n]);
+ if (!(to.track && to.track.id === q[n] && to.buf)) await loadToDeck(to.i, q[n]); else if (to.pos() > 0.2 && !to.playing) to.seek(0);
+ if (!(to.track && to.track.id === q[n] && to.buf)) return false;
  if (fade && from.playing && to !== from) { to.fader.gain.value = chVol(to.i);
   if (auto && LS.mx_amsync === "1" && from.bpm && to.bpm) { const p = from.curBpm / to.bpm - 1; if (Math.abs(p) < 0.12) { to.pitchRange = Math.max(0.08, Math.abs(p) + 0.01); to.setPitch(p / to.pitchRange); } }
   to.play(); Auto.xfading = { from, to, dir: to.xfSide === "A" ? -1 : 1, t0: performance.now(), dur: (+LS.mx_xfade || 8) * 1000 }; Auto.active = to.i; }
@@ -311,9 +330,10 @@ async function playIndex(n, fade, auto) {
 function autoTick() {
  const x = Auto.xfading; if (x) { const k = Math.min(1, (performance.now() - x.t0) / x.dur); const v = x.dir < 0 ? 1 - k : k; Engine.setXF(v); KN.xf = v; if (k >= 1) { x.from.pause(); Auto.xfading = null; } return; }
  if (!(MODE === "player" || Auto.on)) return; const d = curDeck(); if (!d.buf) return;
- const xf = +LS.mx_xfade || 8; const rem = d.duration - d.pos();
+ const xf = LS.mx_xfade != null && LS.mx_xfade !== "" ? +LS.mx_xfade : 8; const rem = d.duration - d.pos();
  const single = amPool().length === 1; if (d.playing && xf > 0 && rem <= (single ? Math.min(xf, 2.6) : xf) && rem > 0.3 && !d._fadedFrom && REPEAT !== "one" && REPEAT !== "stop1" && nextIndex(1) >= 0) { d._fadedFrom = true; autoNext(true).then(() => setTimeout(() => d._fadedFrom = false, xf * 1000 + 500)); }
- if (!d.playing && d.offset >= d.duration - 0.1 && !d._endHandled) { d._endHandled = true; autoNext(false); setTimeout(() => d._endHandled = false, 1500); }
+ if (!d.playing && d.offset >= d.duration - 0.1 && !d._endHandled && !Auto.busy) { d._endHandled = true; autoNext(false).finally(() => setTimeout(() => d._endHandled = false, 1500)); }
+ if (Auto.plan === undefined && d.playing) planNext();
 }
 let SKIN = LS.mx_skin || "walkman";
 function vPlayer() {
@@ -600,7 +620,8 @@ view.addEventListener("click", async e => {
   case "amlist": return automixPanel();
   case "xcurve": { const cs = ["smooth", "full", "scratch"]; Engine.xfCurve = cs[(cs.indexOf(Engine.xfCurve) + 1) % 3]; LS.mx_xcurve = Engine.xfCurve; Engine.applyXF(); b.textContent = Engine.xfCurve.toUpperCase(); return; }
   case "automix": Auto.on = !Auto.on; b.classList.toggle("on", Auto.on); if (!Auto.on) Engine.decks.forEach(d => d.xfSide = d.i % 2 ? "B" : "A");
-   if (Auto.on) { const pool = amPool(), pl = pool.find(i => Engine.decks[i].playing); Auto.active = pl != null ? pl : pool[0]; if (!curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } toast("AUTOMIX " + (Auto.on ? "ON" : "OFF")); return;
+   if (!Auto.on) Auto.plan = undefined;
+   if (Auto.on) { const pool = amPool(), pl = pool.find(i => Engine.decks[i].playing); Auto.active = pl != null ? pl : pool[0]; setTimeout(planNext, 2500); if (!curDeck().playing) { const q = queue(); if (q.length) playIndex(qIdx < q.length ? qIdx : 0); } } toast("AUTOMIX " + (Auto.on ? "ON" : "OFF")); return;
   case "singeli": setSingeli(!Groove._sing); return;
  }
 });

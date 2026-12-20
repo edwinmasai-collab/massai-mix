@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.6.3",
+ "version": "2.7.0",
  "date": "2026-12-20",
- "size": 13284168,
- "zip": "MASSAI_MIX_v2.6.3.zip",
+ "size": 13287675,
+ "zip": "MASSAI_MIX_v2.7.0.zip",
  "notes": [
-  "Maboresho yanapokelewa kwa uhakika zaidi: faili zisizobadilika zinachukuliwa ndani ya program, kila faili linajaribiwa hadi mara 4; PC: dirisha halisi la WebView2 linafunguka bila ujumbe wa uongo"
+  "Automix: wimbo unaofuata unapakiwa mapema kwenye deki inayofuata (A-B-C-D) - mpito ni papo hapo, hakuna kusimama; wimbo ukishindwa unarukwa; crossfade 'bila' inafanya kazi; video na faili kubwa zinapakia haraka sana"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "3da174977d3af447",
+   "h": "fb9f17fbfa26428c",
    "s": 4589
   },
   {
@@ -385,8 +385,8 @@
   },
   {
    "p": "js/core.js",
-   "h": "a24fb69f16e03a05",
-   "s": 11140
+   "h": "d426fa85b48759d8",
+   "s": 11184
   },
   {
    "p": "js/engine.js",
@@ -410,8 +410,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "66190096301959cc",
-   "s": 131988
+   "h": "4a629ee2728d83e0",
+   "s": 135451
   },
   {
    "p": "js/video.js",

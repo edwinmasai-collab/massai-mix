@@ -1,7 +1,7 @@
 // MASSAI MIX - DJ PLAYER | msingi: hifadhi, lugha, nenosiri, profaili, maboresho
 // Edwin Brown Massai (c) 2026. All rights reserved. Haters make us perfect
 "use strict";
-const APP_VER = "2.6.3";
+const APP_VER = "2.7.0";
 const UPD_DEF = "https://edwinmasai-collab.github.io/massai-mix/";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,7 +42,7 @@ const DB = {
   del(store, k) { return this.tx([store], "readwrite", t => t.objectStore(store).delete(k)); },
   blob(id) { return this.get("blobs", id); },
   async addTrack(meta, blob) { return this.tx(["tracks", "blobs"], "readwrite", t => { t.objectStore("tracks").put(meta); t.objectStore("blobs").put(blob, meta.id); }); },
-  async delTrack(id) { return this.tx(["tracks", "blobs"], "readwrite", t => { t.objectStore("tracks").delete(id); t.objectStore("blobs").delete(id); }); }
+  async delTrack(id) { return this.tx(["tracks", "blobs"], "readwrite", t => { t.objectStore("tracks").delete(id); t.objectStore("blobs").delete(id); t.objectStore("blobs").delete(id + "#pcm"); }); }
 };
 async function loadSettings() { try { const v = await DB.get("kv", "__settings__"); if (v) for (const k in v) if (!(k in _mem)) { let r = null; try { r = _real && _real.getItem(k); } catch (e) {} if (r === null) _mem[k] = v[k]; } } catch (e) {} }
 
