@@ -66,12 +66,13 @@ async function importFiles(list, kind = "song", extra = {}) {
  for (const v of vids) if (/\.mkv$/i.test(v.f.name) || /matroska/i.test(v.f.type)) Subs.scanMKV(v.id, v.f, true).then(n => { if (n) toast("💬 " + n + L(" subtitle zimepatikana ndani ya ", " subtitles found inside ") + v.f.name, 4000); });
 }
 async function ensureDemos() {
- if (LS.mx_demos === "3") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
+ if (LS.mx_demos === "4") return; let gone = []; try { gone = JSON.parse(LS.mx_demosdel || "[]"); } catch (e) {}
+ for (const old of ["demo_sorry_singeli", "demo_choose_your_curse"]) { if (TR(old)) await DB.delTrack(old).catch(() => {}); if (Q.includes(old)) { Q = Q.filter(x => x !== old); saveQ(); } }   // removed by the owner
  for (const old of ["demo_singeli", "demo_bongo", "demo_amapiano", "demo_house"]) if (TR(old)) await DB.delTrack(old).catch(() => {});   // first beta demos replaced
  let list = []; try { const r = await fetch("assets/demos/list.json"); if (r.ok) list = await r.json(); } catch (e) { return; }
  for (let i = 0; i < list.length; i++) { const d = list[i]; if (TR(d.id) || gone.includes(d.id)) continue;
   await DB.put("tracks", null, { id: d.id, title: d.name, artist: "MASSAI MIX", dur: d.dur, bpm: d.bpm, first: d.first || 0, rms: d.rms || 0, peaks: null, added: i - 100, size: 0, type: "audio/mpeg", kind: "song", locked: true, demo: true, cues: [], src: "assets/" + d.file }).catch(() => {}); }
- LS.mx_demos = "3"; await refreshTracks();
+ LS.mx_demos = "4"; await refreshTracks();
 }
 async function loadToDeck(i, id, quiet) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
@@ -916,7 +917,7 @@ function playIntro() { return new Promise(res => { const f = $("intro"), v = $("
  if (LS.mx_split === "1") Engine.setSplit(true);
  await refreshTracks(); await refreshSounds(); await ensureDemos(); setMode(MODE === "player" && PVIEW === "video" ? "video" : MODE); requestAnimationFrame(loop);
  if (LS.mx_introvoice !== "0") setTimeout(() => Clips.drop(LS.mx_drop === "random" ? "massai_music_mix" : undefined), 400);
- if (IS_PC && !Engine.decks[0].buf && TR("demo_sorry_singeli")) { await loadToDeck(0, "demo_sorry_singeli"); if (TR("demo_choose_your_curse")) await loadToDeck(1, "demo_choose_your_curse"); }
+ if (IS_PC && !Engine.decks[0].buf && TR("demo_viva_itigi_amapiano_anthem")) { await loadToDeck(0, "demo_viva_itigi_amapiano_anthem"); if (TR("demo_hisiaa")) await loadToDeck(1, "demo_hisiaa"); }
  renderLib(); Upd.auto();
  if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

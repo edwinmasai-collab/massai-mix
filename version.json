@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.8.0",
+ "version": "2.8.1",
  "date": "2026-12-20",
- "size": 19642029,
- "zip": "MASSAI_MIX_v2.8.0.zip",
+ "size": 19641943,
+ "zip": "MASSAI_MIX_v2.8.1.zip",
  "notes": [
-  "SUBTITLE: zinasomwa ndani ya MKV na kutoka faili .srt .vtt .ass (kitufe 💬); nyimbo zinapakia mara 3-5 haraka zaidi; intro ya PC kwa ubora wa Full HD inajaa skrini; PC: Install na Uninstall kwenye Control Panel / Apps"
+  "Demo: Sorry Singeli na Choose Your Curse zimeondolewa"
  ],
  "files": [
   {
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "c769e27443c2a523",
+   "h": "8f05e2c2c2200943",
    "s": 4604
   },
   {
@@ -50,8 +50,8 @@
   },
   {
    "p": "assets/demos/list.json",
-   "h": "e7554a4713dbd675",
-   "s": 1372
+   "h": "225dc57af218a61e",
+   "s": 1066
   },
   {
    "p": "assets/fonts/anton.woff2",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "a7de204626216bb7",
+   "h": "1999d6633c8e4152",
    "s": 11184
   },
   {
@@ -415,8 +415,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "55032ac1dee19169",
-   "s": 138934
+   "h": "f5191ff6ab8b26e7",
+   "s": 139154
   },
   {
    "p": "js/video.js",
