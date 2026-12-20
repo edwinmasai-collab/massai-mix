@@ -12,7 +12,9 @@ SKINS.push(
   { k: "scifi", n: ["Sci-Fi Panel", "Sci-Fi Panel"] },
   { k: "cdj", n: ["CDJ ya Bluu", "Blue CDJ"] },
   { k: "disk", n: ["Hard Disk", "Hard Disk"] },
-  { k: "rays", n: ["Santuri ya Mionzi", "Sunburst Vinyl"] }
+  { k: "rays", n: ["Santuri ya Mionzi", "Sunburst Vinyl"] },
+  { k: "crystal", n: ["Santuri ya Kioo Cheupe", "Clear Crystal Turntable"] },
+  { k: "amber", n: ["Santuri ya Amber (Taa)", "Amber Tube Turntable"] }
 );
 
 // ---------------------------------------------------------------- drawing helpers
@@ -312,6 +314,72 @@ const SKIN2 = {
      ${SV.rbtn("rec", 318, 440, 12, "●", { p, ic: "#d0201a", isz: 10 })}<rect x="300" y="404" width="10" height="16" rx="2" fill="#ddd"/><rect x="314" y="404" width="10" height="16" rx="2" fill="#ddd"/></svg>`; }
 };
 
+// 11. Clear crystal turntable (white acrylic, gold and orange)
+SKIN2.crystal = function (i) { const p = "cr";
+  let vent = ""; for (let n = 0; n < 8; n++) vent += `<rect x="30" y="${346 + n * 8}" width="26" height="3.5" rx="1" fill="#d8a24a" data-lvl="${0.35 + n * 0.02} 1"/>`;
+  let chip = ""; for (let n = 0; n < 6; n++) chip += `<rect x="${76 + n * 5}" y="372" width="2" height="26" fill="#333"/>`;
+  return `<svg viewBox="0 0 360 480"><defs>${SV.knobDefs(p)}
+   <linearGradient id="${p}bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5f6"/><stop offset="1" stop-color="#dcdfe2"/></linearGradient>
+   <linearGradient id="${p}ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".5" stop-color="#eef1f4" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity=".85"/></linearGradient>
+   <linearGradient id="${p}au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c0"/><stop offset=".5" stop-color="#d9a24a"/><stop offset="1" stop-color="#8a5a18"/></linearGradient>
+   <radialGradient id="${p}vy" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#2a3640"/><stop offset=".75" stop-color="#121a20"/><stop offset="1" stop-color="#0a0e12"/></radialGradient>
+   <radialGradient id="${p}lb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff8a3a"/><stop offset=".7" stop-color="#ff5a1a"/><stop offset="1" stop-color="#8a1a10"/></radialGradient>
+   <radialGradient id="${p}rb" cx=".4" cy=".35"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#b8802a"/></radialGradient></defs>
+   <rect width="360" height="480" fill="url(#${p}bg)"/><rect x="18" y="12" width="324" height="458" rx="14" fill="#000" opacity=".08" transform="translate(6 8)"/>
+   <rect x="16" y="10" width="326" height="460" rx="14" fill="url(#${p}ac)" stroke="#c4c9ce" stroke-width="2"/><rect x="22" y="16" width="314" height="448" rx="10" fill="none" stroke="#fff" stroke-width="2"/>
+   ${[[30, 26], [210, 26], [326, 120], [30, 454], [326, 454]].map(([x, y]) => SV.screw(x, y, 3.2)).join("")}
+   <rect x="58" y="34" width="142" height="44" rx="5" fill="#eef1f3" stroke="#b8bec4"/><rect x="64" y="40" width="54" height="32" rx="3" fill="#2a2e33"/>${SV.spec(66, 42, 50, 28, 9, "#7dff9a")}<rect x="122" y="40" width="72" height="32" rx="3" fill="#e8442a"/>${Array.from({ length: 10 }, (_, n) => `<rect x="${130 + n * 6}" y="44" width="3" height="24" fill="#2a1510"/>`).join("")}
+   <rect x="58" y="82" width="142" height="16" rx="3" fill="#fff" stroke="#c4c9ce"/>${SV.T(129, 94, esc(cut(i.title || "MASSAI MIX", 26)), 9, "#333")}
+   ${SV.rbtn("startstop", 54, 136, 18, "⏻", { p, stroke: "#8a5a18", ic: "#5a3a10", isz: 12, label: "START", lc: "#8a5a18" })}${SV.rbtn("rpm", 44, 186, 15, "33/45", { p, stroke: "#8a5a18", ic: "#5a3a10", isz: 7 })}<circle cx="110" cy="126" r="12" fill="url(#${p}au)" stroke="#8a5a18"/>
+   <g data-pk="disc" style="cursor:grab"><circle cx="180" cy="262" r="148" fill="#fff" opacity=".5" stroke="#d8dde2" stroke-width="3"/><circle cx="180" cy="262" r="142" fill="#2b1d10"/>${SV.strobe(180, 262, 138, 110, "#e8b85a")}${SV.strobe(180, 262, 133, 110, "#c9963a")}
+    <g data-spin="180 262 1"><circle cx="180" cy="262" r="128" fill="url(#${p}vy)"/>${SV.grooves(180, 262, 52, 126, 3.5, "#9ab", .07)}<path d="M180 136 A126 126 0 0 1 286 196" stroke="#cde" stroke-opacity=".16" stroke-width="30" fill="none"/><path d="M180 388 A126 126 0 0 1 74 328" stroke="#cde" stroke-opacity=".1" stroke-width="22" fill="none"/>
+     <circle cx="180" cy="262" r="50" fill="#5a1a14"/>${labelPic() ? SV.label(p, 180, 262, 44, "#ff5a1a") : `<circle cx="180" cy="262" r="44" fill="url(#${p}lb)"/>${SV.grooves(180, 262, 8, 44, 4, "#ffd0a0", .35)}${SV.T(180, 252, "MASSAI MIX", 7.5, "#fff3e0", { f: "Orbitron", ls: 1 })}${SV.T(180, 282, esc(cut(i.artist || "", 16)), 7, "#fff3e0")}`}<circle cx="180" cy="262" r="3.5" fill="#ddd"/></g></g>
+   <circle cx="282" cy="84" r="52" fill="#fff" opacity=".5" stroke="#d8dde2"/><circle cx="282" cy="84" r="42" fill="url(#${p}au)" stroke="#8a5a18"/><circle cx="282" cy="84" r="26" fill="#c98a2a" stroke="#6a4410"/><rect x="266" y="20" width="32" height="18" rx="4" fill="url(#${p}au)"/><circle cx="282" cy="84" r="9" fill="#fff0c0"/>
+   <g data-pk="arm" data-armp="282 84 -16 -6 14" style="cursor:pointer"><path d="M282 84 L284 278 L262 318" stroke="#6a4410" stroke-width="8" fill="none" opacity=".3" transform="translate(3 4)"/><path d="M282 84 L284 278 L262 318" stroke="url(#${p}au)" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M250 312 l22 -4 l8 14 l-22 6z" fill="#ff7a1a" stroke="#a84a10"/><path d="M276 314 l22 -2" stroke="#ff7a1a" stroke-width="4"/></g>
+   <path d="M300 140 v60" stroke="#c9963a" stroke-width="3"/><rect x="316" y="150" width="14" height="40" rx="3" fill="#2a2e33"/>
+   ${vent}<rect x="66" y="362" width="80" height="52" rx="4" fill="#1a1d20"/>${chip}<rect x="110" y="374" width="30" height="10" fill="#e8442a"/><rect x="110" y="390" width="30" height="16" fill="#3a3f45"/>${SV.T(105, 410, "", 7, "#7dff9a", { x: ` data-tm="pos"` })}
+   <rect x="66" y="418" width="80" height="16" rx="3" fill="#fff" stroke="#c4c9ce"/>${SV.T(106, 429, "", 8, "#c03a1a", { x: ` data-bpm="1"` })}
+   ${SV.knob(p, "pvol", 62, 442, 18, "", "gold")}
+   <g data-pulse="232 392 .05"><rect x="196" y="354" width="72" height="72" rx="8" fill="#f6f7f8" stroke="#c4c9ce" stroke-width="2"/><rect x="208" y="366" width="48" height="48" rx="3" fill="#fff"/>${Array.from({ length: 10 }, (_, n) => `<rect x="${212 + n * 4.4}" y="370" width="2" height="40" fill="#2a2e33"/>`).join("")}<rect x="250" y="368" width="4" height="44" fill="#e8442a"/></g>
+   ${SV.knob(p, "filt", 168, 400, 12, "", "gold")}
+   <rect x="148" y="434" width="132" height="28" rx="4" fill="#fff" stroke="#c4c9ce"/>${SV.btn("prev", 152, 437, 40, 22, "|◀◀", "tap_prev", { fill: "#2a2e33", stroke: "#8a5a18", isz: 9, ic: "#ffd890", lit: "#ff7a1a" })}${SV.btn("toggle", 194, 437, 40, 22, "▶❚❚", "play", { fill: "#2a2e33", stroke: "#8a5a18", isz: 9, ic: "#ffd890", lit: "#ff7a1a", onv: .5 })}${SV.btn("next", 236, 437, 40, 22, "▶▶|", "tap_next", { fill: "#2a2e33", stroke: "#8a5a18", isz: 9, ic: "#ffd890", lit: "#ff7a1a" })}
+   <g data-sl="pitch y 110"><rect x="290" y="322" width="36" height="124" rx="6" fill="#f6f7f8" stroke="#c4c9ce"/><rect x="305" y="330" width="5" height="110" rx="2" fill="#2a2e33"/><rect x="292" y="384" width="6" height="4" fill="#e8442a"/><rect x="318" y="384" width="6" height="4" fill="#e8442a"/>
+    <g data-slr="pitch y 110 330"><rect x="294" y="378" width="28" height="14" rx="3" fill="url(#${p}au)" stroke="#6a4410"/><line x1="296" y1="385" x2="320" y2="385" stroke="#6a4410"/></g></g>
+   <rect x="292" y="450" width="40" height="14" rx="3" fill="#2a2e33"/><circle cx="302" cy="457" r="3" fill="#7dff9a" data-st="play" data-off=".2"/>${SV.rbtn("rec", 318, 457, 6, "", { fill: "#c03a1a", stroke: "#600" })}
+   <rect x="148" y="466" width="66" height="10" rx="2" fill="#ff7a1a"/>${SV.T(181, 474, "MASSAI MIX", 7, "#fff", { f: "Orbitron" })}</svg>`; };
+
+// 12. Amber tube turntable (transparent, gold, valve glow)
+SKIN2.amber = function (i) { const p = "ab";
+  const tubes = [[30, 70, 220], [322, 300, 150]].map(([x, y, h]) => `<rect x="${x}" y="${y}" width="8" height="${h}" rx="4" fill="#3a1a04"/><rect x="${x}" y="${y}" width="8" height="${h}" rx="4" fill="#ff9a2a" data-lvl=".35 1"/>`).join("");
+  let gear = ""; for (let n = 0; n < 6; n++) gear += `<rect x="86" y="${36}" width="12" height="28" rx="3" fill="#1a1006" transform="rotate(${n * 60} 92 92)"/>`;
+  let tick = ""; for (let n = 0; n < 24; n++) { const a = n / 24 * Math.PI * 2; tick += `<rect x="${(92 + 46 * Math.cos(a) - 3).toFixed(1)}" y="${(92 + 46 * Math.sin(a) - 3).toFixed(1)}" width="6" height="6" fill="url(#${p}au)" transform="rotate(${(a * 180 / Math.PI).toFixed(0)} ${(92 + 46 * Math.cos(a)).toFixed(1)} ${(92 + 46 * Math.sin(a)).toFixed(1)})"/>`; }
+  return `<svg viewBox="0 0 360 480"><defs>${SV.knobDefs(p)}
+   <radialGradient id="${p}bg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#3a2008"/><stop offset="1" stop-color="#080402"/></radialGradient>
+   <linearGradient id="${p}gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb04a" stop-opacity=".22"/><stop offset=".5" stop-color="#ff9a2a" stop-opacity=".08"/><stop offset="1" stop-color="#ffb04a" stop-opacity=".2"/></linearGradient>
+   <linearGradient id="${p}au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c0"/><stop offset=".45" stop-color="#d9a24a"/><stop offset="1" stop-color="#6a4410"/></linearGradient>
+   <radialGradient id="${p}vy" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#2a1a0c"/><stop offset="1" stop-color="#050302"/></radialGradient>
+   <radialGradient id="${p}tb" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ffe0a0"/><stop offset=".4" stop-color="#ff8a1a"/><stop offset="1" stop-color="#ff8a1a" stop-opacity="0"/></radialGradient>
+   <radialGradient id="${p}rb" cx=".4" cy=".35"><stop offset="0" stop-color="#ffe7a8"/><stop offset="1" stop-color="#8a5a18"/></radialGradient></defs>
+   <rect width="360" height="480" fill="url(#${p}bg)"/>
+   <rect x="14" y="14" width="332" height="430" rx="26" fill="#1a0e04" stroke="#ff9a2a" stroke-opacity=".7" stroke-width="2.5"/><rect x="14" y="14" width="332" height="430" rx="26" fill="url(#${p}gl)"/>${tubes}
+   ${Array.from({ length: 14 }, (_, n) => `<rect x="${150 + (n % 7) * 22}" y="${104 + Math.floor(n / 7) * 10}" width="14" height="4" rx="1" fill="#6a4410" opacity=".6"/>`).join("")}
+   <g data-spin="92 92 .6"><circle cx="92" cy="92" r="52" fill="url(#${p}au)" opacity=".9"/><circle cx="92" cy="92" r="42" fill="#2a1806"/>${gear}<circle cx="92" cy="92" r="18" fill="url(#${p}au)"/><circle cx="92" cy="92" r="6" fill="#2a1806"/>${tick}</g>
+   <rect x="140" y="30" width="118" height="58" rx="6" fill="#120802" stroke="#ff9a2a" stroke-opacity=".7"/>${SV.spec(148, 36, 102, 40, 18, "#ff9a2a")}${SV.T(199, 84, esc(cut(i.title || "MASSAI MIX", 20)), 7.5, "#ffcf8a")}
+   <circle cx="298" cy="70" r="42" fill="#2a1806" stroke="url(#${p}au)" stroke-width="3"/><circle cx="298" cy="70" r="28" fill="url(#${p}au)"/><circle cx="298" cy="70" r="12" fill="#3a2410"/>
+   <g data-pk="disc" style="cursor:grab"><circle cx="176" cy="262" r="150" fill="#100802" stroke="url(#${p}au)" stroke-width="3"/>
+    <g data-spin="176 262 1"><circle cx="176" cy="262" r="142" fill="url(#${p}vy)"/>${SV.grooves(176, 262, 56, 140, 3, "#ffb04a", .06)}<path d="M176 120 A142 142 0 0 1 296 186" stroke="#ffcf8a" stroke-opacity=".18" stroke-width="34" fill="none"/><path d="M176 404 A142 142 0 0 1 56 338" stroke="#ffcf8a" stroke-opacity=".12" stroke-width="26" fill="none"/>
+     ${labelPic() ? SV.label(p, 176, 262, 52, "#ff7a1a") : `<circle cx="176" cy="262" r="52" fill="#ff7a1a"/>${SV.T(176, 236, "MASSAI MIX", 9, "#2a1006", { f: "Orbitron", w: 900 })}${SV.T(176, 260, esc(cut(i.title || "MASSAI MIX", 18)), 9, "#2a1006")}${SV.T(176, 274, esc(cut(i.artist || "", 18)), 7, "#2a1006")}${SV.T(150, 292, "33⅓", 6.5, "#2a1006")}${SV.T(202, 292, "STEREO", 6.5, "#2a1006")}`}<circle cx="176" cy="262" r="3.5" fill="#ddd"/></g></g>
+   <g data-pk="arm" data-armp="298 70 -14 -5 14" style="cursor:pointer"><path d="M298 70 C318 120 306 200 300 240 C296 268 296 292 284 304" stroke="#000" stroke-width="9" fill="none" opacity=".35" transform="translate(4 5)"/><path d="M298 70 C318 120 306 200 300 240 C296 268 296 292 284 304" stroke="url(#${p}au)" stroke-width="6" fill="none" stroke-linecap="round"/><rect x="266" y="298" width="30" height="16" rx="3" fill="#ff7a1a" stroke="#8a3a08" transform="rotate(-30 281 306)"/></g>
+   <g transform="translate(296 330)"><rect x="-12" y="0" width="24" height="56" rx="12" fill="#ffcf8a" opacity=".2" stroke="#ffcf8a" stroke-opacity=".5"/><ellipse cx="0" cy="34" rx="10" ry="16" fill="url(#${p}tb)" data-lvl=".4 1"/><rect x="-8" y="54" width="16" height="10" fill="#6a4410"/></g>
+   <g data-pk="rpm" style="cursor:pointer"><rect x="36" y="330" width="92" height="44" rx="5" fill="#120802" stroke="#ff9a2a" stroke-opacity=".7"/><circle cx="28" cy="352" r="5" fill="#ff6a1a" data-st="play" data-off=".3"/>${SV.T(46, 344, "33⅓ RPM", 8, "#ff9a2a", { a: "start", f: "Orbitron", x: ` data-rpmi="0"` })}${SV.T(46, 356, "45 RPM", 8, "#ff9a2a", { a: "start", f: "Orbitron", x: ` data-rpmi="1"` })}${SV.T(46, 368, "QUARTZ LOCK", 8, "#ff9a2a", { a: "start", f: "Orbitron" })}</g>
+   <rect x="20" y="384" width="320" height="58" rx="10" fill="#140a03" stroke="#ff9a2a" stroke-opacity=".5"/>
+   ${SV.knob(p, "pvol", 54, 413, 24, "", "gold")}${SV.knob(p, "filt", 306, 413, 24, "", "gold")}
+   ${SV.btn("prev", 88, 392, 26, 20, "|◀◀", "tap_prev", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 7, lit: "#ff9a2a", rx: 10 })}${SV.btn("cue", 118, 392, 26, 20, "CUE", "", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 7, rx: 10 })}${SV.btn("rec", 88, 416, 26, 20, "●", "rec", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ff5a2a", isz: 9, lit: "#ff3a1a", rx: 10 })}${SV.btn("stop", 118, 416, 26, 20, "■", "", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 9, rx: 10 })}
+   <g data-pk="toggle" style="cursor:pointer"><circle cx="180" cy="413" r="30" fill="#0a0502" stroke="#ff7a1a" stroke-width="4"/><circle cx="180" cy="413" r="30" fill="none" stroke="#ffcf8a" stroke-width="4" data-st="play" data-off="0"/>${SV.spec(160, 400, 40, 22, 10, "#ff9a2a")}${SV.T(180, 433, "▶❚❚", 7, "#ffcf8a")}</g>
+   ${SV.btn("next", 216, 392, 26, 20, "▶▶|", "tap_next", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 7, lit: "#ff9a2a", rx: 10 })}${SV.btn("loop", 246, 392, 26, 20, "LOOP", "loop", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 6, lit: "#ff9a2a", rx: 10 })}${SV.btn("rew", 216, 416, 26, 20, "◀◀", "hold_rew", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 8, rx: 10 })}${SV.btn("ff", 246, 416, 26, 20, "▶▶", "hold_ff", { fill: "#2a1806", stroke: "#ff9a2a", ic: "#ffcf8a", isz: 8, rx: 10 })}
+   <rect x="60" y="444" width="40" height="12" rx="3" fill="url(#${p}au)"/><rect x="260" y="444" width="40" height="12" rx="3" fill="url(#${p}au)"/>
+   ${SV.T(180, 470, "𝄞  MASSAI MIX", 13, "#d9a24a", { f: "Orbitron", w: 900, ls: 2 })}</svg>`; };
+
 // ---------------------------------------------------------------- generic animation for SKIN2 skins
 const Skin2 = {
   prep(el) { const L = s => [...el.querySelectorAll(s)];
@@ -320,7 +388,7 @@ const Skin2 = {
       spec: L("[data-spec]").map(e => [e, ...e.dataset.spec.split(" ").map((v, n) => n < 4 ? Number(v) : v)]), prog: L("[data-prog]").map(e => [e, +e.dataset.prog]), progx: L("[data-progx]").map(e => [e, +e.dataset.progx]),
       arc: L("[data-progarc]").map(e => [e, ...e.dataset.progarc.split(" ").map(Number)]), tm: L("[data-tm]"), bpm: L("[data-bpm]"), st: L("[data-st]"), pulse: L("[data-pulse]").map(e => [e, ...e.dataset.pulse.split(" ").map(Number)]),
       lvl: L("[data-lvl]").map(e => [e, ...e.dataset.lvl.split(" ").map(Number)]), arm: L("[data-armp]").map(e => [e, ...e.dataset.armp.split(" ").map(Number)]), knr: L("[data-knr]").map(e => [e, ...e.dataset.knr.split(" ")]),
-      slr: L("[data-slr]").map(e => [e, ...e.dataset.slr.split(" ")]), dash: L("[data-dash]").map(e => [e, +e.dataset.dash]), eqc: L("[data-eqcap]").map(e => [e, +e.dataset.eqcap]), leds: L("[data-leds]")
+      slr: L("[data-slr]").map(e => [e, ...e.dataset.slr.split(" ")]), dash: L("[data-dash]").map(e => [e, +e.dataset.dash]), eqc: L("[data-eqcap]").map(e => [e, +e.dataset.eqcap]), leds: L("[data-leds]"), rpmi: L("[data-rpmi]")
     }; this.armA = {}; this.lv = [0, 0];
   },
   frame(st) { const g = this.g; if (!g) return; const a = st.ang, d = curDeck(), p = st.dur ? Math.min(1, st.pos / st.dur) : 0, sp = st.spec;
@@ -341,6 +409,7 @@ const Skin2 = {
     for (const [e, kn, cx, cy] of g.knr) { const [v, bip] = Skin2.kget(kn), n = bip ? (v + 1) / 2 : v; e.setAttribute("transform", `rotate(${(-135 + n * 270).toFixed(1)} ${cx} ${cy})`); }
     for (const [e, kn, ax, len] of g.slr) { const [v, bip] = Skin2.kget(kn), n = bip ? (v + 1) / 2 : v, off = (n - 0.5) * +len; e.setAttribute("transform", ax === "x" ? `translate(${off.toFixed(1)} 0)` : `translate(0 ${(-off).toFixed(1)})`); }
     for (const [e, m] of g.dash) e.setAttribute("stroke-dashoffset", (-a * m) % 240);
+    for (const e of g.rpmi) e.setAttribute("opacity", (+e.dataset.rpmi === 1) === (st.rpm > 1) ? 1 : 0.3);
     if (sp) for (const [e, n] of g.eqc) { const v = (sp[2 + n * 5] || 0) / 255; e.setAttribute("y", (460 - v * 22).toFixed(1)); }
     if (sp) for (const e of g.leds) { const ch = e.children; for (let n = 0; n < ch.length; n++) ch[n].setAttribute("opacity", (sp[2 + (n % 6) * 8] || 0) / 255 > (4 - Math.floor(n / 6)) / 5.5 ? 1 : 0.12); }
   },

@@ -195,6 +195,18 @@ function drawJog(i) {
   g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, neon ? 148 : 136, -2.5, -2.1); g.fill(); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, neon ? 148 : 136, 0.64, 1.04); g.fill();
   g.fillStyle = "#0a0b0e"; g.beginPath(); g.arc(0, 0, 56, 0, 7); g.fill(); g.strokeStyle = neon ? dc : "#333"; g.lineWidth = 3; g.stroke();
   g.fillStyle = "#fff"; g.fillRect(-2.5, -136, 5, 26);
+ } else if (style === "screen") { // all-in-one player: dark platter, white rim, colour screen in the middle
+  gr = g.createRadialGradient(-30, -40, 10, 0, 0, 152); gr.addColorStop(0, "#3a3d44"); gr.addColorStop(0.7, "#16181c"); gr.addColorStop(1, "#08090b"); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 152, 0, 7); g.fill();
+  g.strokeStyle = "#d8dce2"; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.stroke(); g.strokeStyle = "rgba(255,255,255,.05)"; g.lineWidth = 1; for (let r = 70; r < 146; r += 6) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  g.fillStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 146, -2.4, -2.0); g.fill(); g.fillStyle = "#fff"; g.fillRect(-2.5, -148, 5, 20);
+ } else if (style === "ns7") { // real vinyl on a strobe platter
+  g.fillStyle = "#1a1b1e"; g.beginPath(); g.arc(0, 0, 158, 0, 7); g.fill();
+  for (let row = 0; row < 3; row++) { const n = [90, 92, 94][row], r = 154 - row * 5; g.fillStyle = row === 1 ? "#ddd" : "#999"; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; g.fillRect(Math.cos(a) * r - 1, Math.sin(a) * r - 1, 2.2, 2.2); } }
+  g.fillStyle = "#0b0b0b"; g.beginPath(); g.arc(0, 0, 138, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1; for (let r = 52; r < 136; r += 3.5) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  g.strokeStyle = "rgba(255,255,255,.14)"; g.lineWidth = 16; g.beginPath(); g.arc(0, 0, 100, -2.6, -2.0); g.stroke();
+  const im = JOG_IMG.p && JOG_IMG.src === artPic() ? JOG_IMG.p : (JOG_IMG.src = artPic(), JOG_IMG.p = Object.assign(new Image(), { src: artPic() }));
+  g.save(); g.beginPath(); g.arc(0, 0, 46, 0, 7); g.clip(); if (im.complete && im.naturalWidth) g.drawImage(im, -46, -46, 92, 92); else { g.fillStyle = "#c01818"; g.fill(); } g.restore();
+  g.strokeStyle = "#c01818"; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 47, 0, 7); g.stroke(); g.fillStyle = "#eee"; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
  } else if (style === "vinyl") {
   g.fillStyle = "#0c0c0c"; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1; for (let r = 60; r < 148; r += 5) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
   g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 110, -2.6, -2.1); g.stroke();
@@ -207,6 +219,13 @@ function drawJog(i) {
   g.fillStyle = "#fff"; g.fillRect(-3, -60, 6, 22);
  }
  g.restore();
+ if (style === "screen") { // colour LCD in the middle of the jog
+  const p = d.duration ? d.pos() / d.duration : 0, sg = g.createLinearGradient(C - 58, C - 58, C + 58, C + 58); sg.addColorStop(0, "#1a2aff"); sg.addColorStop(0.5, "#b0208a"); sg.addColorStop(1, "#ff6a1a");
+  g.fillStyle = "#000"; g.beginPath(); g.arc(C, C, 62, 0, 7); g.fill(); g.fillStyle = sg; g.globalAlpha = 0.85; g.beginPath(); g.arc(C, C, 57, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.strokeStyle = "#fff"; g.lineWidth = 4; g.beginPath(); g.arc(C, C, 52, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke();
+  g.save(); g.translate(C, C); g.rotate(ang); g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -10); g.lineTo(0, -46); g.stroke(); g.restore();
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "900 19px Orbitron"; g.fillText(d.bpm ? d.curBpm.toFixed(1) : "---", C, C + 6); g.font = "700 10px Orbitron"; g.fillText(d.buf ? fmtT(d.pos()) : "MASSAI", C, C + 24);
+ }
  if (style === "ddj" || style === "neonring") { // centre screen: position ring, BPM and remaining time (does not spin)
   const p = d.duration ? d.pos() / d.duration : 0; g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 5; g.beginPath(); g.arc(C, C, 47, 0, 7); g.stroke();
   g.strokeStyle = dc; g.beginPath(); g.arc(C, C, 47, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke();
@@ -667,9 +686,9 @@ function lookPanel() {
   <label class="fl">${L("MWONEKANO WA PLAYER (KASETI / SANTURI)", "PLAYER LOOK (CASSETTE / TURNTABLE)")}</label>
   <div class="lookgrid">${SKINS.map(k => `<button class="lk ${SKIN === k.k ? "on" : ""}" data-lk="${k.k}"><span class="lkp" data-prev="${k.k}"></span><b>${esc(k.n[LANG === "en" ? 1 : 0])}</b></button>`).join("")}</div>
   <label class="fl">${L("JOG WHEEL YA DJ", "DJ JOG WHEEL")}</label>
-  <div class="row">${[["cdj", L("CDJ (fedha)", "CDJ (silver)")], ["ddj", L("DDJ yenye skrini", "DDJ with screen")], ["neonring", L("Pete ya Neon", "Neon ring")], ["vinyl", L("Santuri (vinyl)", "Vinyl")], ["photo", L("Picha yako kwenye santuri", "Your picture on the platter")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_jog || "cdj") === k ? "" : "ghost"}" data-jog="${k}">${n}</button>`).join("")}</div>
+  <div class="row">${[["cdj", L("CDJ (fedha)", "CDJ (silver)")], ["ddj", L("DDJ yenye skrini", "DDJ with screen")], ["neonring", L("Pete ya Neon", "Neon ring")], ["screen", L("Skrini ya rangi", "Colour screen")], ["ns7", L("Santuri halisi + strobe", "Real vinyl + strobe")], ["vinyl", L("Santuri (vinyl)", "Vinyl")], ["photo", L("Picha yako kwenye santuri", "Your picture on the platter")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_jog || "cdj") === k ? "" : "ghost"}" data-jog="${k}">${n}</button>`).join("")}</div>
   <label class="fl">${L("MWONEKANO WA DJ (CONTROLLER)", "DJ LOOK (CONTROLLER)")}</label>
-  <div class="djlooks">${[["std", "MASSAI", "#ff2d46", "#14161b"], ["pro", "CONTROLLER PRO", "#c9ced6", "#0c0c0d"], ["neon", "CONTROLLER NEON", "#2f6bff", "#05070d"], ["red", "CONTROLLER RED", "#ff2a2a", "#161616"]].map(([k, n, c, b]) => `<button class="djl ${(LS.mx_djlook || "std") === k ? "on" : ""}" data-djl="${k}" style="--c:${c};--b:${b}"><span class="djlp"><i></i><i></i><em></em><em></em><em></em><em></em></span><b>${n}</b></button>`).join("")}</div>
+  <div class="djlooks">${[["std", "MASSAI", "#ff2d46", "#14161b"], ["pro", "CONTROLLER PRO", "#c9ced6", "#0c0c0d"], ["neon", "CONTROLLER NEON", "#2f6bff", "#05070d"], ["red", "CONTROLLER RED", "#ff2a2a", "#161616"], ["xz", "ALL-IN-ONE XZ", "#b44dff", "#2a2c31"], ["ns7", "CONTROLLER VINYL", "#e8e8e8", "#0a0a0a"]].map(([k, n, c, b]) => `<button class="djl ${(LS.mx_djlook || "std") === k ? "on" : ""}" data-djl="${k}" style="--c:${c};--b:${b}"><span class="djlp"><i></i><i></i><em></em><em></em><em></em><em></em></span><b>${n}</b></button>`).join("")}</div>
   <label class="fl">${L("MPANGILIO WA SIMU", "PHONE LAYOUT")}</label>
   <div class="row">${[["auto", L("OTOMATIKI", "AUTO")], ["port", L("WIMA", "PORTRAIT")], ["land", L("KULAZA (deki pembeni, mixer katikati)", "LANDSCAPE (decks at the sides, mixer in the middle)")]].map(([k, n]) => `<button class="btn sm ${(LS.mx_layout || "auto") === k ? "" : "ghost"}" data-lay="${k}">${n}</button>`).join("")}</div>
   <label class="fl">${L("PICHA YA NYUMA (BACKGROUND)", "BACKGROUND PICTURE")}</label>
@@ -686,7 +705,7 @@ function lookPanel() {
  B.onclick = async e => { const b = e.target.closest("button,[data-bgk]"); if (!b) return;
   if (b.dataset.lk) { SKIN = LS.mx_skin = b.dataset.lk; if (MODE !== "player") setMode("player"); else render(); return lookPanel(); }
   if (b.dataset.jog) { LS.mx_jog = b.dataset.jog; return lookPanel(); }
-  if (b.dataset.djl) { LS.mx_djlook = b.dataset.djl; LS.mx_jog = { std: "cdj", pro: "ddj", neon: "neonring", red: "ddj" }[b.dataset.djl]; applyDjLook(); if (MODE !== "dj") setMode("dj"); else render(); return lookPanel(); }
+  if (b.dataset.djl) { LS.mx_djlook = b.dataset.djl; LS.mx_jog = { std: "cdj", pro: "ddj", neon: "neonring", red: "ddj", xz: "screen", ns7: "ns7" }[b.dataset.djl]; applyDjLook(); if (MODE !== "dj") setMode("dj"); else render(); return lookPanel(); }
   if (b.dataset.lay) { LS.mx_layout = b.dataset.lay; applyLayout(); render(); return lookPanel(); }
   if (b.dataset.bgk) { LS.mx_bg = b.dataset.bgk; applyBg(); return lookPanel(); }
   if (b.dataset.art) { LS.mx_art = b.dataset.art; JOG_IMG.p = null; render(); return lookPanel(); }

@@ -1,17 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.3.0",
+ "version": "2.4.0",
  "date": "2026-12-20",
- "size": 12938722,
- "zip": "MASSAI_MIX_v2.3.0.zip",
+ "size": 13264445,
+ "zip": "MASSAI_MIX_v2.4.0.zip",
  "notes": [
-  "Intro mpya: golden (PC) na nyekundu (simu); skins 10 mpya za PLAYER (Stereo Deck, Boombox, Hi-Fi, Santuri ya Neon, MASSAI POD, Pete ya Fedha, Sci-Fi, CDJ ya Bluu, Hard Disk, Santuri ya Mionzi) - knobs, sliders na vitufe vyote vinafanya kazi; mionekano 3 ya DJ controller (Pro, Neon, Red) na jog wheel mpya 2"
+  "Intro mpya iliyoboreshwa kwenye simu; skins 2 mpya (Santuri ya Kioo Cheupe, Santuri ya Amber yenye taa); mionekano 2 mpya ya DJ (All-in-one XZ yenye skrini ya rangi, Controller Vinyl yenye strobe)"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "a7cd124e0483f87a",
-   "s": 41411
+   "h": "3b73b11e57e9d4f4",
+   "s": 42198
   },
   {
    "p": "manifest.webmanifest",
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "aaff69c22829faec",
+   "h": "a13eca4fa8f387d6",
    "s": 4234
   },
   {
@@ -40,8 +40,8 @@
   },
   {
    "p": "assets/intro.mp4",
-   "h": "3a2cadcf9c723e86",
-   "s": 4796974
+   "h": "c9c25fe2b9eb66ed",
+   "s": 5104118
   },
   {
    "p": "assets/intro_land.mp4",
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "d947a4c7479fe339",
+   "h": "6af39f6ce3427311",
    "s": 11011
   },
   {
@@ -405,13 +405,13 @@
   },
   {
    "p": "js/skins2.js",
-   "h": "5d804833c1b48050",
-   "s": 62823
+   "h": "a309fa28f3742975",
+   "s": 77426
   },
   {
    "p": "js/ui.js",
-   "h": "2bdfc531b2137f07",
-   "s": 117613
+   "h": "5399f7a4c05be7fb",
+   "s": 120802
   },
   {
    "p": "version.json"
