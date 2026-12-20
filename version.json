@@ -1,11 +1,11 @@
 {
  "app": "MASSAI MIX",
- "version": "2.6.2",
+ "version": "2.6.3",
  "date": "2026-12-20",
- "size": 13283700,
- "zip": "MASSAI_MIX_v2.6.2.zip",
+ "size": 13284168,
+ "zip": "MASSAI_MIX_v2.6.3.zip",
  "notes": [
-  "Kitufe cha kutoka (⏻) sasa kinaonekana daima upande wa kulia; Toka (Exit) pia ipo kwenye Mipangilio"
+  "Maboresho yanapokelewa kwa uhakika zaidi: faili zisizobadilika zinachukuliwa ndani ya program, kila faili linajaribiwa hadi mara 4; PC: dirisha halisi la WebView2 linafunguka bila ujumbe wa uongo"
  ],
  "files": [
   {
@@ -20,8 +20,8 @@
   },
   {
    "p": "sw.js",
-   "h": "eb70190789d23476",
-   "s": 4250
+   "h": "3da174977d3af447",
+   "s": 4589
   },
   {
    "p": "assets/icon-192.png",
@@ -385,8 +385,8 @@
   },
   {
    "p": "js/core.js",
-   "h": "611847d9abfd5059",
-   "s": 11011
+   "h": "a24fb69f16e03a05",
+   "s": 11140
   },
   {
    "p": "js/engine.js",

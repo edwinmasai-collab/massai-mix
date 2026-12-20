@@ -1,6 +1,6 @@
 // MASSAI MIX - service worker (offline + safe updates). Edwin Brown Massai, Copyright (c) 2026.
 // Data (faili, picha, mipangilio) ziko kwenye IndexedDB - service worker hii haizigusi kamwe.
-const BASE_VER="2.6.2";const BASE="massai-mix-base-"+BASE_VER;const META="massai-mix-meta";
+const BASE_VER="2.6.3";const BASE="massai-mix-base-"+BASE_VER;const META="massai-mix-meta";
 const SHELL=["./","./index.html","./version.json","./manifest.webmanifest","./sw.js","./js/core.js","./js/engine.js","./js/skins.js","./js/skins2.js","./js/groove.js","./js/video.js","./js/ui.js","./assets/icon-192.png","./assets/icon-512.png","./assets/icon-64.png","./assets/fonts/anton.woff2","./assets/fonts/orbitron-latin-700-normal.woff2","./assets/fonts/orbitron-latin-900-normal.woff2","./assets/fonts/rajdhani-latin-500-normal.woff2","./assets/fonts/rajdhani-latin-700-normal.woff2","./assets/intro.mp4"];
 const verN=v=>String(v||0).split(".").map(Number).reduce((a,x,i)=>a+(x||0)*Math.pow(1000,3-i),0);
 const abs=p=>new URL(p,self.registration.scope).href;
@@ -21,8 +21,9 @@ self.addEventListener("message",e=>{const m=e.data||{},port=e.ports[0];const say
  if(m.type==="update")e.waitUntil((async()=>{const name="massai-mix-u"+m.ver+"-"+Date.now();const nc=await caches.open(name);
   try{const files=m.files||[];let i=0;
    for(const f of files){i++;say({t:"p",f:f.p,i,n:files.length});let resp=null;
-    if(m.local&&m.local[f.p]&&m.local[f.p]===f.h){const old=await lookup(abs(f.p));if(old)resp=old.clone()}            // unchanged: reuse the copy we already have
-    if(!resp){const r=await fetch(m.base+f.p+"?v="+encodeURIComponent(m.ver),{cache:"no-store",mode:"cors"});if(!r.ok)throw new Error(f.p+" "+r.status);resp=r}
+    if(m.local&&m.local[f.p]&&m.local[f.p]===f.h){const old=await lookup(abs(f.p));if(old)resp=old.clone();          // unchanged: reuse the copy we already have
+     else{try{const r=await fetch(abs(f.p),{cache:"no-store"});if(r.ok&&r.status===200)resp=r}catch(_){}}}             // ...or the copy inside the program itself (PC/EXE)
+    for(let k=0;!resp&&k<4;k++){try{const r=await fetch(m.base+f.p+"?v="+encodeURIComponent(m.ver)+(k?"&r="+k:""),{cache:"no-store",mode:"cors"});if(r.ok)resp=r;else if(k===3)throw new Error(f.p+" ("+r.status+")")}catch(err){if(k===3)throw new Error(f.p+" - "+(err.message||err));await new Promise(z=>setTimeout(z,1500*(k+1)))}}
     const body=await resp.blob();if(f.s&&body.size!==f.s)throw new Error(f.p+": size");
     const hd=new Headers({"Content-Type":resp.headers.get("Content-Type")||""});await nc.put(abs(f.p),new Response(body,{headers:hd}));
     if(f.p==="index.html")await nc.put(abs("./"),new Response(body,{headers:hd}))}

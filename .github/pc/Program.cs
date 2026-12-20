@@ -99,8 +99,12 @@ static class Massai
         SynchronizationContext.SetSynchronizationContext(ui);
         FirstRun();
 
-        string ver = null;
-        try { ver = CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { }
+        // the native loader must be on disk BEFORE asking Windows about WebView2
+        try { CoreWebView2Environment.SetLoaderDllFolderPath(LoaderDir()); } catch { }
+        string ver = "unknown";
+        try { ver = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (WebView2RuntimeNotFoundException) { ver = null; }
+        catch { ver = "unknown"; }   // any other hiccup: still try the real window
         if (string.IsNullOrEmpty(ver))
         {   // very old Windows without WebView2: fall back to an app-mode browser window
             Msg("Kompyuta hii haina Microsoft WebView2 Runtime, kwa hiyo MASSAI MIX itafunguka kwenye dirisha la kivinjari.\n\n" +
@@ -126,21 +130,23 @@ static class Massai
 
     public static void OpenExternal(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { } }
 
-    // ---- fallback for computers without WebView2 (the old way)
-    static void Fallback()
+    // ---- fallback for computers without WebView2 (the old way: a browser window in app mode)
+    static bool LaunchBrowser()
     {
         string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? "", pf = Environment.GetEnvironmentVariable("ProgramFiles") ?? "";
         string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string[] c = { Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"), Path.Combine(pf, @"Microsoft\Edge\Application\msedge.exe"),
                        Path.Combine(pf, @"Google\Chrome\Application\chrome.exe"), Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"), Path.Combine(la, @"Google\Chrome\Application\chrome.exe") };
         string b = null; foreach (string p in c) if (File.Exists(p)) { b = p; break; }
-        if (b == null) { OpenExternal(URL); Thread.Sleep(Timeout.Infinite); return; }
+        if (b == null) { OpenExternal(URL); return false; }
         string a = "--app=" + URL + " --user-data-dir=\"" + Path.Combine(dataDir, "Browser") + "\" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized";
-        browser = Process.Start(new ProcessStartInfo(b, a) { UseShellExecute = false });
+        try { browser = Process.Start(new ProcessStartInfo(b, a) { UseShellExecute = false }); } catch { OpenExternal(URL); return false; }
         System.Windows.Forms.Timer w = new System.Windows.Forms.Timer { Interval = 2000 };
         w.Tick += (s, e) => { try { if (browser.HasExited) { Application.Exit(); Environment.Exit(0); } } catch { } };
-        w.Start(); Application.Run();
+        w.Start(); return true;
     }
+    static void Fallback() { if (LaunchBrowser()) Application.Run(); else Thread.Sleep(Timeout.Infinite); }
+    public static void StartFallback() { if (!LaunchBrowser()) { /* keep the server alive while the default browser shows the app */ } }
 
     // first run: desktop + start menu shortcuts
     static void FirstRun()
@@ -339,7 +345,6 @@ class MainForm : Form
             {
                 string udf = Path.Combine(Massai.dataDir, "WebView2");
                 Massai.Migrate(udf);
-                try { CoreWebView2Environment.SetLoaderDllFolderPath(Massai.LoaderDir()); } catch { }
                 CoreWebView2EnvironmentOptions op = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-features=Translate");
                 CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, udf, op);
                 await wv.EnsureCoreWebView2Async(env);
@@ -366,8 +371,8 @@ class MainForm : Form
             }
             catch (Exception ex)
             {
-                Massai.Msg("MASSAI MIX imeshindwa kufungua dirisha lake:\n" + ex.Message);
-                Massai.OpenExternal(Massai.URL);
+                Massai.Msg("MASSAI MIX imeshindwa kufungua dirisha lake, itafunguka kwenye kivinjari:\n" + ex.Message);
+                Hide(); ShowInTaskbar = false; Massai.StartFallback();
             }
         };
         KeyPreview = true;

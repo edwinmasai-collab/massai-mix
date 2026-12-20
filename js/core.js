@@ -1,7 +1,7 @@
 // MASSAI MIX - DJ PLAYER | msingi: hifadhi, lugha, nenosiri, profaili, maboresho
 // Edwin Brown Massai (c) 2026. All rights reserved. Haters make us perfect
 "use strict";
-const APP_VER = "2.6.2";
+const APP_VER = "2.6.3";
 const UPD_DEF = "https://edwinmasai-collab.github.io/massai-mix/";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -94,7 +94,7 @@ const Upd = { info: null,
     const ch = new MessageChannel(); const res = await new Promise(res => { ch.port1.onmessage = e => { const m = e.data; if (m.t === "p") prog(L("Inapakua: ", "Downloading: ") + m.f + " (" + m.i + "/" + m.n + ")", m.i / m.n); else res(m); };
       sw.postMessage({ type: "update", base: u, ver: j.version, files: j.files, local }, [ch.port2]); setTimeout(() => res({ t: "err", e: "timeout" }), 15 * 60000); });
     prog(); if (res.t === "ok") { modal("✔ " + L("Maboresho yamepokelewa", "Update received"), `<p>MASSAI MIX v${esc(j.version)} ${L("imewekwa. Nyimbo zako ziko salama.", "is installed. Your songs are safe.")}</p><div class="row end"><button class="btn go" onclick="location.reload()">↻ ${L("Fungua toleo jipya", "Open new version")}</button></div>`); }
-    else modal("✖ " + L("Haikukamilika", "Not completed"), `<p>${L("Hakuna kilichobadilika. Jaribu tena ukiwa na mtandao mzuri.", "Nothing changed. Try again with a better connection.")}</p><div class="row end"><button class="btn" data-close>OK</button></div>`); },
+    else modal("✖ " + L("Haikukamilika", "Not completed"), `<p>${L("Hakuna kilichobadilika. Jaribu tena ukiwa na mtandao mzuri.", "Nothing changed. Try again with a better connection.")}</p>${res.e ? `<p class="mu" style="font-size:12px">${L("Faili lililoshindwa", "File that failed")}: ${esc(String(res.e))}</p>` : ""}<div class="row end"><button class="btn" data-close>OK</button></div>`); },
   auto() { if (LS.mx_updauto === "0" || !navigator.onLine) return; if (Date.now() - (+LS.mx_updchk || 0) < 6 * 36e5) return; setTimeout(() => this.check(false), 5000); }
 };
 window.addEventListener("online", () => Upd.auto());
