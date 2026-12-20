@@ -1,17 +1,17 @@
 {
  "app": "MASSAI MIX",
- "version": "2.6.1",
+ "version": "2.6.2",
  "date": "2026-12-20",
- "size": 13283262,
- "zip": "MASSAI_MIX_v2.6.1.zip",
+ "size": 13283700,
+ "zip": "MASSAI_MIX_v2.6.2.zip",
  "notes": [
-  "Automix: deki zote (A-B-C-D) zinapokezana nyimbo kwenye DJ, PLAYER na VIDEO, ikiwa na crossfade au bila"
+  "Kitufe cha kutoka (⏻) sasa kinaonekana daima upande wa kulia; Toka (Exit) pia ipo kwenye Mipangilio"
  ],
  "files": [
   {
    "p": "index.html",
-   "h": "94f942173934507e",
-   "s": 44364
+   "h": "76dc9bd9d88add9a",
+   "s": 44644
   },
   {
    "p": "manifest.webmanifest",
@@ -20,7 +20,7 @@
   },
   {
    "p": "sw.js",
-   "h": "5c0959bd7bdbe728",
+   "h": "eb70190789d23476",
    "s": 4250
   },
   {
@@ -385,7 +385,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "d201e2e0ccc34fce",
+   "h": "611847d9abfd5059",
    "s": 11011
   },
   {
@@ -410,8 +410,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "d7917f6724f31864",
-   "s": 131830
+   "h": "66190096301959cc",
+   "s": 131988
   },
   {
    "p": "js/video.js",

@@ -804,7 +804,7 @@ function settings() {
   ${chk("sx_split", "mx_split", "0", L("Split cue (headphones): kushoto mix, kulia PFL 🎧", "Split cue (headphones): left = mix, right = PFL 🎧"))}
   ${chk("sx_upd", "mx_updauto", "1", L("Angalia maboresho yenyewe nikiwa mtandaoni", "Check for updates automatically when online"))}
   <label class="fl">${L("NENOSIRI (SAUTI ZA AWALI NA DEMO)", "PASSWORD (DEFAULT SOUNDS & DEMOS)")}</label><div class="row"><input class="in" type="password" id="sPwO" placeholder="${L("La sasa", "Current")}" style="flex:1"><input class="in" type="password" id="sPwN" placeholder="${L("Jipya", "New")}" style="flex:1"><button class="btn sm" id="sPw">${L("Badili", "Change")}</button></div>
-  <label class="fl">${L("MABORESHO", "UPDATES")}</label><div class="row"><span>v${APP_VER}</span><button class="btn sm go" id="sUpd">⟳ ${L("POKEA MABORESHO", "RECEIVE UPDATES")}</button><button class="btn sm ghost" id="sLook">🎨 ${L("Mwonekano", "Look")}</button><button class="btn sm ghost" id="sAbout">ℹ ${L("Kuhusu", "About")}</button></div>
+  <label class="fl">${L("MABORESHO", "UPDATES")}</label><div class="row"><span>v${APP_VER}</span><button class="btn sm go" id="sUpd">⟳ ${L("POKEA MABORESHO", "RECEIVE UPDATES")}</button><button class="btn sm ghost" id="sLook">🎨 ${L("Mwonekano", "Look")}</button><button class="btn sm ghost" id="sAbout">ℹ ${L("Kuhusu", "About")}</button><button class="btn sm" id="sExit" style="background:#7a1420">⏻ ${L("Toka (Exit)", "Exit")}</button></div>
   <p class="mu" id="sStore"></p><div class="row end"><button class="btn" data-close>OK</button></div>`, true);
  $("modB").querySelectorAll("[data-ls]").forEach(c => c.onchange = () => { const k = c.dataset.ls; LS[k] = c.checked ? "1" : "0";
   if (k === "mx_split") Engine.setSplit(c.checked); if (k === "mx_vinyl0") for (let i = 0; i < 4; i++) LS["mx_vinyl" + i] = c.checked ? "1" : "0"; if (k === "mx_autogain") Engine.decks.forEach(d => { if (d.track) d.load && 0; }); });
@@ -813,7 +813,7 @@ function settings() {
  $("sXc").onchange = () => { Engine.xfCurve = LS.mx_xcurve = $("sXc").value; Engine.applyXF(); }; $("sAt").onchange = () => LS.mx_autotag = $("sAt").value;
  $("sSb").onchange = () => LS.mx_singboost = $("sSb").value; $("sIb").onchange = () => LS.mx_instbpm = Math.max(60, Math.min(220, +$("sIb").value || 120)); $("sMe").onchange = () => { LS.mx_micecho = $("sMe").value; Engine.micEcho($("sMe").value === "1"); };
  $("sPw").onclick = () => { if ($("sPwO").value !== PW()) return toast("✖ " + L("Nenosiri la sasa si sahihi", "Current password is wrong")); if (!$("sPwN").value) return; LS.mx_pw = $("sPwN").value; toast("✔ " + L("Nenosiri limebadilishwa", "Password changed")); $("sPwO").value = $("sPwN").value = ""; };
- $("sUpd").onclick = () => { closeModal(); Upd.info ? Upd.show() : Upd.check(true); }; $("sAbout").onclick = () => about(); $("sLook").onclick = () => lookPanel();
+ $("sUpd").onclick = () => { closeModal(); Upd.info ? Upd.show() : Upd.check(true); }; $("sAbout").onclick = () => about(); $("sExit").onclick = () => { closeModal(); exitApp(); }; $("sLook").onclick = () => lookPanel();
  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { if ($("sStore")) $("sStore").textContent = L("Hifadhi iliyotumika: ", "Storage used: ") + hsize(x.usage || 0) + " / " + hsize(x.quota || 0) + " • " + TRACKS.length + L(" nyimbo", " songs"); });
 }
 function about() { const Dz = DESIGNER;
