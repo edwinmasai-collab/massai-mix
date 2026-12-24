@@ -33,16 +33,25 @@ async function pcmSave(id, b) { try { const ch = b.numberOfChannels, n = b.lengt
 async function pcmLoad(id) { try { const bl = await DB.blob(id + "#pcm"); if (!bl) return null; const ab = await bl.arrayBuffer(), h = new Uint32Array(ab, 0, 4); if (h[0] !== 0x4d50434d) return null;
   const sr = h[1], ch = h[2], n = h[3], pcm = new Int16Array(ab, 16, ch * n), b = Engine.ctx.createBuffer(ch, n, sr);
   for (let c = 0; c < ch; c++) { const d = b.getChannelData(c), o = c * n; for (let i = 0; i < n; i++) d[i] = pcm[o + i] / 32768; } return b; } catch (e) { return null; } }
-async function decodeBlob(blob) { Engine.init(); const ab = await blob.arrayBuffer(); return await new Promise((res, rej) => { const p = Engine.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
+// v2.9.2: kwenye simu wimbo unafunguliwa kwa 32 kHz (RAM ndogo kwa ~1/3, bado ubora mzuri). Mipangilio: LS.mx_hq = "1" kwa ubora kamili.
+const LOWRAM_SR = 32000;
+const lowRam = () => IS_PHONE() && LS.mx_hq !== "1";
+async function decodeBlob(blob) { Engine.init(); let ab = await blob.arrayBuffer();
+ const dctx = (lowRam() && Engine.ctx.sampleRate > LOWRAM_SR && window.OfflineAudioContext) ? (decodeBlob._oc || (decodeBlob._oc = (() => { try { return new OfflineAudioContext(2, 1, LOWRAM_SR); } catch (e) { return null; } })())) : null;
+ const c = dctx || Engine.ctx;
+ try { return await new Promise((res, rej) => { const p = c.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
+ catch (e) { if (c === Engine.ctx) throw e; ab = await blob.arrayBuffer(); return await new Promise((res, rej) => { const p = Engine.ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); } }
+const breathe = () => new Promise(r => setTimeout(r, 0));   // acha skrini ipumue kati ya kazi nzito
 async function getBuffer(id) {
  if (bufCache.has(id)) { const b = bufCache.get(id); bufCache.delete(id); bufCache.set(id, b); return b; }
  const t = TR(id); let b = t && t.pcm ? await pcmLoad(id) : null; let blob = b ? null : await DB.blob(id);
  if (b) pcmLru(id, b.length * b.numberOfChannels * 2 + 16);
- if (!b && !blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); let r = await fetch(t.src).catch(() => null); if ((!r || !r.ok) && !/^https?:\/\/edwinmasai-collab\.github\.io/.test(location.href)) r = await fetch("https://edwinmasai-collab.github.io/massai-mix/" + t.src).catch(() => null); if (!r || !r.ok) { prog(); throw new Error("net"); } blob = new Blob([await r.arrayBuffer()], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
+ if (!b && !blob && t && t.src) { prog(L("Inapakua wimbo: ", "Downloading song: ") + t.title, 0.3); let r = await fetch(t.src).catch(() => null); if ((!r || !r.ok) && !/^https?:\/\/edwinmasai-collab\.github\.io/.test(location.href)) r = await fetch("https://edwinmasai-collab.github.io/massai-mix/" + t.src).catch(() => null); if (!r || !r.ok) { prog(); throw new Error("net"); } blob = await r.blob(); if (blob.type !== "audio/mpeg") blob = new Blob([blob], { type: "audio/mpeg" }); DB.put("blobs", id, blob).catch(() => {}); }
  if (!b) { if (!blob) throw new Error("missing"); b = await decodeBlob(blob); if (pcmWanted(t, blob.size)) setTimeout(() => pcmSave(id, b), 50); }
- if (t && !t.peaks) { t.peaks = Analyze.peaks(b, 1000); t.dur = b.duration; if (!t.rms) t.rms = Analyze.rms(b); DB.put("tracks", null, t).catch(() => {}); }
- if (t && t.key == null) { try { const k = Analyze.key(b); t.key = k.k; t.kmode = k.m; DB.put("tracks", null, t).catch(() => {}); } catch (e) {} }
- bufCache.set(id, b); const keep = new Set(Engine.decks.map(d => d.track && d.track.id)); if (Auto.plan) keep.add(Auto.plan.id); const lim = IS_PHONE() ? 3 : NDECKS + 2; for (const k of bufCache.keys()) { if (bufCache.size <= lim) break; if (!keep.has(k)) bufCache.delete(k); }
+ if (t && !t.peaks) { await breathe(); t.peaks = Analyze.peaks(b, 1000); t.dur = b.duration; if (!t.rms) t.rms = Analyze.rms(b); DB.put("tracks", null, t).catch(() => {}); }
+ if (t && t.key == null) { await breathe(); try { const k = Analyze.key(b); t.key = k.k; t.kmode = k.m; DB.put("tracks", null, t).catch(() => {}); } catch (e) {} }
+ // simu: baki na nyimbo zilizo kwenye deki tu (+ ijayo ya Automix); nyingine zinaachiliwa ili RAM isijae
+ bufCache.set(id, b); const keep = new Set(Engine.decks.map(d => d.track && d.track.id)); keep.add(id); if (Auto.plan) keep.add(Auto.plan.id); const lim = IS_PHONE() ? 1 : NDECKS + 2; for (const k of [...bufCache.keys()]) { if (bufCache.size <= lim) break; if (!keep.has(k)) bufCache.delete(k); }
  return b;
 }
 async function importFiles(list, kind = "song", extra = {}) {
@@ -56,7 +65,8 @@ async function importFiles(list, kind = "song", extra = {}) {
    const buf = await decodeBlob(f); const nm = parseName(f.name);  extra = Object.assign({}, extra, vid ? { video: true, type: f.type || "video/mp4" } : { video: false }, { genre: vid ? "" : await readGenre(f) }); const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
    const meta = Object.assign({ id, title: nm.title, artist: nm.artist, dur: buf.duration, bpm: Analyze.bpm(buf), first: Analyze.lastFirst || 0, rms: Analyze.rms(buf), peaks: Analyze.peaks(buf, 1000), ...(() => { try { const k = Analyze.key(buf); return { key: k.k, kmode: k.m }; } catch (e) { return {}; } })(), added: Date.now(), size: f.size, type: f.type, kind, locked: false, demo: false, cues: [] }, extra);
    if (vid && (/\.mkv$/i.test(f.name) || /matroska/i.test(f.type))) meta.mkv = 1;
-   await DB.addTrack(meta, f); bufCache.set(id, buf); if (pcmWanted(meta, f.size)) await pcmSave(id, buf); ok++; if (vid) vids.push({ id, f, base: f.name.replace(/\.[^.]+$/, "").toLowerCase() }); } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
+   await DB.addTrack(meta, f); if (!IS_PHONE()) bufCache.set(id, buf);   // simu: usihifadhi kila wimbo unaoongezwa kwenye RAM
+   await breathe(); if (pcmWanted(meta, f.size)) await pcmSave(id, buf); ok++; if (vid) vids.push({ id, f, base: f.name.replace(/\.[^.]+$/, "").toLowerCase() }); } catch (e) { toast("✖ " + f.name + L(" haikusomeka", " could not be read"), 3000); }
  }
  prog(); await refreshTracks(); renderLib(); if (MODE === "player") renderQueue(); if (ok) toast("✔ " + ok + L(" nyimbo/video zimeongezwa", " songs/videos added"));
  // subtitle files picked together with the videos go to the video with the same name
@@ -77,7 +87,7 @@ async function ensureDemos() {
 }
 async function loadToDeck(i, id, quiet) {
  const t = TR(id); if (!t) return; Engine.init(); const d = Engine.decks[i];
- try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) { prog(); return; } d.load(b, t); d.zoom = b._zoom || (b._zoom = zoomPeaks(b)); prog(); deckUI(i, true); if (!quiet) Media.meta();
+ try { if (!quiet && !bufCache.has(id)) prog(L("Inapakia ", "Loading ") + t.title, 0.5); const b = await getBuffer(id); if (quiet && d.playing) { prog(); return; } if (!b._zoom) { await breathe(); b._zoom = zoomPeaks(b); } d.load(b, t); d.zoom = b._zoom; prog(); deckUI(i, true); if (!quiet) Media.meta();
   toast((quiet ? "⏭ " + L("Inayofuata - ", "Up next - ") : "💿 ") + (L("DEKI ", "DECK ") + "ABCD"[i]) + ": " + t.title, quiet ? 2500 : 2000); } catch (e) { prog(); if (!quiet) toast("✖ " + L("Imeshindwa kupakia: ", "Could not load: ") + t.title); }
 }
 function zoomPeaks(b) { const sr = b.sampleRate, per = Math.floor(sr / 60), n = Math.floor(b.length / per), out = new Float32Array(n * 2), d0 = b.getChannelData(0), d1 = b.numberOfChannels > 1 ? b.getChannelData(1) : d0; let lp = 0;

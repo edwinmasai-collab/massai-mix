@@ -1,11 +1,13 @@
 {
  "app": "MASSAI MIX",
- "version": "2.9.1",
- "date": "2026-12-20",
- "size": 19648123,
- "zip": "MASSAI_MIX_v2.9.1.zip",
+ "version": "2.9.2",
+ "date": "2026-12-24",
+ "size": 19651557,
+ "zip": "MASSAI_MIX_v2.9.2.zip",
  "notes": [
-  "Maktaba ya simu: majina ya nyimbo yanaonekana; upau wa kupakua haukwami"
+  "Simu: app haikwami tena - nyimbo zinatumia RAM ndogo (karibu theluthi moja chini)",
+  "Skrini haigandi wakati wimbo unapakiwa",
+  "Sauti za MASSAI (voice drops) na War FX zote zinafanya kazi bila mtandao"
  ],
  "files": [
   {
@@ -20,8 +22,8 @@
   },
   {
    "p": "sw.js",
-   "h": "8c5d90cfcb2f2de1",
-   "s": 4604
+   "h": "c55a655c00fe010b",
+   "s": 6923
   },
   {
    "p": "assets/icon-192.png",
@@ -385,7 +387,7 @@
   },
   {
    "p": "js/core.js",
-   "h": "2e4b14e712ffbbb8",
+   "h": "78e450048176d0b9",
    "s": 11184
   },
   {
@@ -415,8 +417,8 @@
   },
   {
    "p": "js/ui.js",
-   "h": "79fa722f78fd133c",
-   "s": 139675
+   "h": "ada0a479521f3506",
+   "s": 140790
   },
   {
    "p": "js/video.js",
