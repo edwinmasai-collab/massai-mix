@@ -1,7 +1,7 @@
 // MASSAI MIX - DJ PLAYER | msingi: hifadhi, lugha, nenosiri, profaili, maboresho
 // Edwin Brown Massai (c) 2026. All rights reserved. Haters make us perfect
 "use strict";
-const APP_VER = "2.9.2";
+const APP_VER = "2.9.3";
 const UPD_DEF = "https://edwinmasai-collab.github.io/massai-mix/";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -78,6 +78,7 @@ const Upd = { info: null,
   async check(manual) {
     const u = this.base(); if (!navigator.onLine) { if (manual) toast("⚠ " + L("Hauko mtandaoni", "You are offline"), 3500); return; }
     if (manual) prog(L("Inatafuta maboresho...", "Checking for updates..."), 0.3);
+    try { const rg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (rg) rg.update().catch(() => {}); } catch (e) {}   // programu yenyewe (service worker) ijisasishe pia
     try { const r = await fetch(u + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error(r.status); const j = await r.json(); LS.mx_updchk = Date.now(); prog();
       if (verN(j.version) > verN(APP_VER)) { this.info = j; this.mark(true); if (manual) this.show(); else toast("⬆ " + L("Maboresho mapya: ", "New update: ") + j.version, 5000); }
       else { this.info = null; this.mark(false); if (manual) modal("✔ " + L("Hakuna maboresho mapya", "No new updates"), `<p>${L("Unatumia toleo jipya", "You are on the latest version")}: <b>v${APP_VER}</b></p><div class="row end"><button class="btn" data-close>OK</button></div>`); } }
@@ -98,3 +99,7 @@ const Upd = { info: null,
   auto() { if (LS.mx_updauto === "0" || !navigator.onLine) return; if (Date.now() - (+LS.mx_updchk || 0) < 6 * 36e5) return; setTimeout(() => this.check(false), 5000); }
 };
 window.addEventListener("online", () => Upd.auto());
+// toleo jipya la programu likiingia lenyewe (service worker mpya), mwambie mtumiaji afungue upya
+if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; let shown = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had || shown) return; shown = true;
+    try { modal("⬆ " + L("Toleo jipya limeingia", "New version installed"), `<p>${L("MASSAI MIX imesasishwa. Fungua upya ili uanze kulitumia. Nyimbo zako ziko salama.", "MASSAI MIX was updated. Reopen to start using it. Your songs are safe.")}</p><div class="row end"><button class="btn ghost" data-close>${L("Baadaye", "Later")}</button><button class="btn go" onclick="location.reload()">↻ ${L("Fungua upya", "Reopen")}</button></div>`); } catch (e) {} }); }

@@ -1,6 +1,6 @@
 // MASSAI MIX - service worker (offline + safe updates). Edwin Brown Massai, Copyright (c) 2026.
 // Data (faili, picha, mipangilio) ziko kwenye IndexedDB - service worker hii haizigusi kamwe.
-const BASE_VER="2.9.2";const BASE="massai-mix-base-"+BASE_VER;const META="massai-mix-meta";
+const BASE_VER="2.9.3";const BASE="massai-mix-base-"+BASE_VER;const META="massai-mix-meta";
 const SHELL=["./","./index.html","./version.json","./manifest.webmanifest","./sw.js","./js/core.js","./js/engine.js","./js/skins.js","./js/skins2.js","./js/groove.js","./js/video.js","./js/subs.js","./js/ui.js","./assets/icon-192.png","./assets/icon-512.png","./assets/icon-64.png","./assets/fonts/anton.woff2","./assets/fonts/orbitron-latin-700-normal.woff2","./assets/fonts/orbitron-latin-900-normal.woff2","./assets/fonts/rajdhani-latin-500-normal.woff2","./assets/fonts/rajdhani-latin-700-normal.woff2","./assets/intro.mp4"];
 const verN=v=>String(v||0).split(".").map(Number).reduce((a,x,i)=>a+(x||0)*Math.pow(1000,3-i),0);
 const abs=p=>new URL(p,self.registration.scope).href;
@@ -19,6 +19,8 @@ self.addEventListener("activate",e=>{e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith("massai-mix")&&!keep.includes(k))await caches.delete(k);await self.clients.claim();cacheSounds(BASE).catch(()=>{})})())});
 async function lookup(req){for(const n of [await current(),BASE]){const c=await caches.open(n);const r=await c.match(req,{ignoreSearch:true});if(r)return r}return null}
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(u.origin!==location.origin||e.request.method!=="GET")return;
+ // v2.9.3: ukaguzi wa maboresho (version.json?t=...) unaenda mtandaoni kwanza - zamani ulijibiwa na nakala ya zamani
+ if(u.pathname.endsWith("/version.json")&&u.searchParams.has("t")){e.respondWith(fetch(e.request,{cache:"no-store"}).catch(async()=>(await lookup(e.request))||Response.error()));return}
  e.respondWith((async()=>{const r=await lookup(e.request);if(r)return r;const n=await fetch(e.request);
   if(n.ok&&!u.pathname.endsWith(".mp4")&&!u.pathname.includes("/demos/")&&(isSound(u.pathname)||(await current())===BASE)){const c=n.clone();caches.open(BASE).then(x=>x.put(e.request,c))}return n})())});
 self.addEventListener("message",e=>{const m=e.data||{},port=e.ports[0];const say=x=>{try{port&&port.postMessage(x)}catch(_){}}
