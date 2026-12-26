@@ -22,7 +22,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <!-- the whole app travels inside the .exe -->
-    <EmbeddedResource Include="..\..\**\*" Exclude="..\..\.git\**;..\..\.github\**;..\..\README.md;..\..\make_version.py;..\..\.nojekyll;..\..\**\*.sh;..\..\**\*.txt" LogicalName="app/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\**\*" Exclude="..\..\.git\**;..\..\player\**;..\..\.github\**;..\..\README.md;..\..\make_version.py;..\..\.nojekyll;..\..\**\*.sh;..\..\**\*.txt" LogicalName="app/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- WebView2 libraries inside the .exe too, so it stays one single file -->
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.Core.dll" LogicalName="bin/Microsoft.Web.WebView2.Core.dll" />
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.WinForms.dll" LogicalName="bin/Microsoft.Web.WebView2.WinForms.dll" />

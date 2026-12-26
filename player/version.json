@@ -1,0 +1,85 @@
+{
+ "app": "MASSAI VIDEO PLAYER",
+ "version": "1.0.0",
+ "date": "2026-12-27",
+ "size": 298905,
+ "zip": "MASSAI_VIDEO_PLAYER_v1.0.0.zip",
+ "notes": [
+  "Toleo la kwanza: MASSAI VIDEO PLAYER"
+ ],
+ "files": [
+  {
+   "p": "index.html",
+   "h": "520b702fbcdbaba8",
+   "s": 26198
+  },
+  {
+   "p": "manifest.webmanifest",
+   "h": "7bd9f6d35b5a2f3b",
+   "s": 366
+  },
+  {
+   "p": "sw.js",
+   "h": "d71564ec8d571ff5",
+   "s": 4439
+  },
+  {
+   "p": "assets/anton.woff2",
+   "h": "cbc73100a521ee1b",
+   "s": 15196
+  },
+  {
+   "p": "assets/icon-192.png",
+   "h": "e99c48bde530cf7c",
+   "s": 24320
+  },
+  {
+   "p": "assets/icon-32.png",
+   "h": "90d625189f252c01",
+   "s": 2010
+  },
+  {
+   "p": "assets/icon-512.png",
+   "h": "389868ac17549b21",
+   "s": 74492
+  },
+  {
+   "p": "assets/icon-64.png",
+   "h": "6ac0bba133a293c7",
+   "s": 5270
+  },
+  {
+   "p": "assets/rajdhani-latin-500-normal.woff2",
+   "h": "e7d0d08b1ced5e6c",
+   "s": 15084
+  },
+  {
+   "p": "assets/rajdhani-latin-700-normal.woff2",
+   "h": "be9eae3d1d9f4fbd",
+   "s": 15688
+  },
+  {
+   "p": "js/core.js",
+   "h": "cbf9dd7a9bda0994",
+   "s": 11011
+  },
+  {
+   "p": "js/player.js",
+   "h": "69928dd43aca0a4f",
+   "s": 25469
+  },
+  {
+   "p": "js/subparse.js",
+   "h": "dd74a23419565b88",
+   "s": 7712
+  },
+  {
+   "p": "js/ui.js",
+   "h": "f8982abab3867016",
+   "s": 71650
+  },
+  {
+   "p": "version.json"
+  }
+ ]
+}

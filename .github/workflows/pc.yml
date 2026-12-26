@@ -3,6 +3,7 @@ name: Build PC EXE
 on:
   push:
     branches: [main]
+    paths-ignore: ['player/**', '.github/vplayer/**', '.github/workflows/vplayer-*.yml']
   workflow_dispatch: {}
 permissions:
   contents: write

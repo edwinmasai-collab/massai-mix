@@ -5,6 +5,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['player/**', '.github/vplayer/**', '.github/workflows/vplayer-*.yml']
   workflow_dispatch: {}
 permissions:
   contents: write

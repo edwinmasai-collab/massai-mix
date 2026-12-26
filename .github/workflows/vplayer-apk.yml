@@ -1,0 +1,88 @@
+# Inajenga APK ya MASSAI VIDEO PLAYER kila player inapobadilishwa.
+# APK inafungua player kutoka GitHub Pages; baada ya mara ya kwanza inafanya kazi bila mtandao,
+# na maboresho yanaingia kwa kitufe cha ⟳. Video za simu zinasomwa moja kwa moja (bila kunakiliwa).
+name: Build VIDEO PLAYER APK
+on:
+  push:
+    branches: [main]
+    paths: ['player/**', '.github/vplayer/android/**', '.github/vplayer/android-icons/**', '.github/workflows/vplayer-apk.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - name: Tayarisha mradi wa Capacitor
+        run: |
+          mkdir -p build/www
+          rsync -a player/ build/www/
+          cd build
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "tz.massai.video",
+            "appName": "MASSAI VIDEO PLAYER",
+            "webDir": "www",
+            "server": {
+              "url": "https://edwinmasai-collab.github.io/massai-mix/player/index.html",
+              "allowNavigation": ["edwinmasai-collab.github.io"],
+              "errorPath": "offline.html"
+            },
+            "android": {"allowMixedContent": false}
+          }
+          JSON
+          cat > www/offline.html <<'HTML'
+          <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MASSAI VIDEO PLAYER</title></head>
+          <body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:sans-serif;color:#fff;text-align:center;background:radial-gradient(60% 50% at 50% 40%,#3a0b14,#020205)">
+          <img src="assets/icon-192.png" style="width:120px;border-radius:28px"><h2 style="margin:0">MASSAI VIDEO PLAYER</h2>
+          <p style="max-width:300px">Washa data au WiFi kwa mara ya kwanza tu ili app ijisakinishe. Baada ya hapo itafanya kazi bila mtandao.<br><br>Turn on data/WiFi the first time only. After that it works offline.</p>
+          <button onclick="location.href='https://edwinmasai-collab.github.io/massai-mix/player/index.html'" style="padding:12px 26px;border:0;border-radius:24px;background:#ff2d46;color:#fff;font-weight:900;font-size:16px">JARIBU TENA / RETRY</button>
+          <p style="font-size:12px;opacity:.7">Edwin Brown Massai © 2026 • Haters make us perfect</p></body></html>
+          HTML
+          npx cap add android
+          npx cap sync android
+          cp ../.github/vplayer/android/*.java android/app/src/main/java/tz/massai/video/
+      - name: Ruhusa (video za simu, kucheza nyuma), kufungua video kutoka programu nyingine, ikoni
+        run: |
+          M=build/android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <application#' $M
+          sed -i 's#</application>#    <service android:name=".MediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>#' $M
+          sed -i '0,/<\/activity>/s##    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="content" />\n                <data android:scheme="file" />\n                <data android:mimeType="video/*" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:scheme="content" />\n                <data android:scheme="file" />\n                <data android:mimeType="audio/*" />\n            </intent-filter>\n        </activity>#' $M
+          grep -n "intent-filter\|launchMode\|configChanges" $M | head -20
+          cp -r .github/vplayer/android-icons/. build/android/app/src/main/res/
+          rm -rf build/android/app/src/main/res/mipmap-anydpi-v26
+      - name: Jenga APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; echo "jaribu tena ($i)"; sleep 20; done
+          cp app/build/outputs/apk/debug/app-debug.apk ../../MASSAI_VIDEO_PLAYER.apk
+      - name: Saini ya kudumu (ili APK mpya isakinishwe juu ya ya zamani bila kupoteza data)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KS" ]; then echo "Hakuna ANDROID_KEYSTORE_B64 - APK imebaki na saini ya muda (debug)"; exit 0; fi
+          echo "$KS" | base64 -d > massai.jks
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          if [ -z "$KSP" ]; then echo "::error::Siri ANDROID_KEYSTORE_PASS haipo"; exit 1; fi; export KSP
+          $BT/apksigner sign --ks massai.jks --ks-key-alias massai --ks-pass env:KSP --key-pass env:KSP --out signed.apk MASSAI_VIDEO_PLAYER.apk
+          $BT/apksigner verify signed.apk && mv signed.apk MASSAI_VIDEO_PLAYER.apk
+          rm -f massai.jks
+      - uses: actions/upload-artifact@v4
+        with: {name: MASSAI_VIDEO_PLAYER_APK, path: MASSAI_VIDEO_PLAYER.apk}
+      - name: Weka APK kwenye Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vplayer-apk-latest
+          name: MASSAI VIDEO PLAYER - APK
+          body: "Pakua MASSAI_VIDEO_PLAYER.apk hapa chini na uisakinishe kwenye simu. MASSAI VIDEO PLAYER. Edwin Brown Massai © 2026 - HATERS MAKE US PERFECT"
+          files: MASSAI_VIDEO_PLAYER.apk
+          make_latest: false

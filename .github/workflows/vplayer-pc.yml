@@ -1,0 +1,73 @@
+# Inajenga "MASSAI VIDEO PLAYER.exe" (programu halisi ya Windows: WebView2 + ffmpeg ndani) kila player inapobadilishwa.
+name: Build VIDEO PLAYER EXE
+on:
+  push:
+    branches: [main]
+    paths: ['player/**', '.github/vplayer/pc/**', '.github/workflows/vplayer-pc.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pakua ffmpeg (ili kucheza aina zote za video)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ 'User-Agent' = 'massai'; 'Authorization' = "Bearer $env:GH_TOKEN" }
+          $r = Invoke-RestMethod -Headers $h https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest
+          $a = $r.assets | Where-Object { $_.name -match '^ffmpeg-n7\.1.*-win64-gpl-shared-7\.1\.zip$' } | Select-Object -First 1
+          if (-not $a) { $a = $r.assets | Where-Object { $_.name -match '^ffmpeg-n\d.*-win64-gpl-shared.*\.zip$' } | Select-Object -First 1 }
+          if (-not $a) { $a = $r.assets | Where-Object { $_.name -match 'win64-gpl-shared\.zip$' } | Select-Object -First 1 }
+          Write-Host "ffmpeg: $($a.name) ($($a.size) bytes)"
+          Invoke-WebRequest $a.browser_download_url -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ffx
+          $bin = Get-ChildItem ffx -Recurse -Directory -Filter bin | Select-Object -First 1
+          New-Item -ItemType Directory ffpack | Out-Null
+          Copy-Item "$($bin.FullName)\ffmpeg.exe", "$($bin.FullName)\ffprobe.exe" ffpack\
+          Copy-Item "$($bin.FullName)\*.dll" ffpack\
+          Compress-Archive -Path ffpack\* -DestinationPath .github\vplayer\pc\ffmpeg.zip -CompressionLevel Optimal
+          Get-Item .github\vplayer\pc\ffmpeg.zip | Select-Object Name, Length
+      - name: Jenga EXE
+        run: dotnet build .github/vplayer/pc/MassaiVideoPlayer.csproj -c Release -o out
+      - name: Jaribu EXE (seva, ffprobe, ffmpeg)
+        shell: pwsh
+        run: |
+          & ffpack\ffmpeg.exe -hide_banner -loglevel error -y -f lavfi -i testsrc=size=640x360:rate=25:duration=6 -f lavfi -i sine=duration=6 -c:v mpeg4 -c:a libmp3lame t.avi
+          $p = Start-Process -FilePath "out\MASSAI VIDEO PLAYER.exe" -ArgumentList "--serve" -PassThru -RedirectStandardOutput srv.txt
+          $k = $null
+          for ($i = 0; $i -lt 30 -and -not $k; $i++) { Start-Sleep 1; if (Test-Path srv.txt) { $m = Select-String -Path srv.txt -Pattern 'k=([a-f0-9]+)'; if ($m) { $k = $m.Matches[0].Groups[1].Value } } }
+          if (-not $k) { throw "seva haikuanza" }
+          $f = [uri]::EscapeDataString((Resolve-Path t.avi).Path)
+          Start-Sleep 5
+          $pr = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:47097/probe?k=$k&p=$f").Content
+          Write-Host $pr.Substring(0, [Math]::Min(300, $pr.Length))
+          if ($pr -notmatch 'mpeg4') { throw "ffprobe haikufanya kazi" }
+          Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:47097/thumb?k=$k&p=$f&t=2&w=320" -OutFile th.jpg
+          Write-Host "thumb:" (Get-Item th.jpg).Length
+          try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:47097/tx?k=$k&p=$f&ss=1&v=enc" -OutFile tx.mp4 -TimeoutSec 60 } catch { }
+          $n = (Get-Item tx.mp4).Length; Write-Host "tx:" $n
+          if ($n -lt 10000) { throw "ffmpeg haikubadilisha video" }
+          Stop-Process $p -Force
+      - name: Funga ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "pkg/MASSAI VIDEO PLAYER PC" | Out-Null
+          Copy-Item "out/MASSAI VIDEO PLAYER.exe" "pkg/MASSAI VIDEO PLAYER PC/MASSAI VIDEO PLAYER.exe"
+          $t = "MASSAI VIDEO PLAYER (PC)`r`n`r`nBofya mara mbili 'MASSAI VIDEO PLAYER.exe'. Inajisakinisha na kufunguka kwenye dirisha lake lenyewe.`r`nKama Windows ikiuliza (SmartScreen): More info > Run anyway.`r`nInacheza aina zote: MP4, MKV, AVI, WMV, FLV, MOV, MPEG, VOB, 3GP, TS, HEVC, WEBM, MP3, WMA, FLAC...`r`nKufungua video kwa kubofya kulia: Open with > MASSAI VIDEO PLAYER.`r`n`r`nffmpeg (ffmpeg.org) imo ndani chini ya leseni ya GPL.`r`n`r`nEdwin Brown Massai (c) 2026 - HATERS MAKE US PERFECT`r`nWhatsApp +255 762 083 408 | Call/SMS +255 711 509 830 | +255 502 256`r`n"
+          Set-Content -Path "pkg/MASSAI VIDEO PLAYER PC/SOMA KWANZA.txt" -Value $t -Encoding UTF8
+          Compress-Archive -Path "pkg/MASSAI VIDEO PLAYER PC" -DestinationPath "MASSAI_VIDEO_PLAYER_PC.zip" -Force
+          Get-Item "out/MASSAI VIDEO PLAYER.exe", "MASSAI_VIDEO_PLAYER_PC.zip" | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with: {name: MASSAI_VIDEO_PLAYER_PC, path: MASSAI_VIDEO_PLAYER_PC.zip}
+      - name: Weka EXE kwenye Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vplayer-pc-latest
+          name: MASSAI VIDEO PLAYER - PC (Windows)
+          body: "Pakua MASSAI_VIDEO_PLAYER_PC.zip hapa chini, fungua, kisha bofya mara mbili MASSAI VIDEO PLAYER.exe. Inacheza aina zote za video na sauti (ffmpeg ndani). Edwin Brown Massai © 2026 - HATERS MAKE US PERFECT"
+          files: MASSAI_VIDEO_PLAYER_PC.zip
+          make_latest: false
