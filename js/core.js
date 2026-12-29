@@ -1,7 +1,7 @@
 // MASSAI MIX - DJ PLAYER | msingi: hifadhi, lugha, nenosiri, profaili, maboresho
 // Edwin Brown Massai (c) 2026. All rights reserved. Haters make us perfect
 "use strict";
-const APP_VER = "2.9.3";
+const APP_VER = "2.9.4";
 const UPD_DEF = "https://edwinmasai-collab.github.io/massai-mix/";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -84,13 +84,16 @@ const Upd = { info: null,
       else { this.info = null; this.mark(false); if (manual) modal("✔ " + L("Hakuna maboresho mapya", "No new updates"), `<p>${L("Unatumia toleo jipya", "You are on the latest version")}: <b>v${APP_VER}</b></p><div class="row end"><button class="btn" data-close>OK</button></div>`); } }
     catch (e) { prog(); if (manual) toast("⚠ " + L("Seva ya maboresho haikufikiwa", "Update server not reached"), 4000); }
   },
-  show() { const j = this.info, sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+  worker: async function () { if (!("serviceWorker" in navigator)) return null; let w = navigator.serviceWorker.controller; if (w) return w; try { const rg = await navigator.serviceWorker.getRegistration(); w = rg && (rg.active || rg.waiting || rg.installing); } catch (e) {} return w || null; },
+  show() { const j = this.info;
     modal("⬆ " + L("Maboresho Mapya", "New Update"), `<div class="row"><img src="assets/icon-192.png" style="width:64px;border-radius:14px"><div><b style="font-size:19px">MASSAI MIX v${esc(j.version)}</b><div class="mu">${L("Toleo lako", "Your version")}: v${APP_VER}</div></div></div>
      ${j.notes && j.notes.length ? `<div class="notes">${esc([].concat(j.notes).join("\n"))}</div>` : ""}
      <p class="note">🔒 ${L("Nyimbo zako, sauti, profaili na mipangilio HAVIGUSWI. Maboresho yanabadilisha programu tu.", "Your songs, sounds, profile and settings are NOT touched. Only the program is replaced.")}</p>
      <div class="row end"><button class="btn ghost" data-close>${L("Baadaye", "Later")}</button><button class="btn go" id="uGo">⬇ ${L("POKEA MABORESHO", "RECEIVE UPDATE")}</button></div>`);
-    $("uGo").onclick = () => sw ? this.apply() : (closeModal(), toast(L("Fungua app kupitia APK/EXE au mtandaoni ili kupokea maboresho", "Open the app from the APK/EXE or online to receive updates"), 5000)); },
-  async apply() { const j = this.info, u = this.base(), sw = navigator.serviceWorker.controller; closeModal(); prog(L("Inapakua maboresho...", "Downloading update..."), 0);
+    $("uGo").onclick = () => this.apply(); },
+  async apply() { const j = this.info, u = this.base(), sw = await this.worker();
+    if (!sw) { closeModal(); try { window.open("https://github.com/edwinmasai-collab/massai-mix/releases", "_blank"); } catch (e) {} toast(L("Ninafungua ukurasa wa maboresho kwenye kivinjari...", "Opening the updates page in your browser..."), 5000); return; }
+    closeModal(); prog(L("Inapakua maboresho...", "Downloading update..."), 0);
     let local = {}; try { const r = await fetch("version.json", { cache: "no-store" }); if (r.ok) (await r.json()).files.forEach(f => local[f.p] = f.h); } catch (e) {}
     const ch = new MessageChannel(); const res = await new Promise(res => { ch.port1.onmessage = e => { const m = e.data; if (m.t === "p") prog(L("Inapakua: ", "Downloading: ") + m.f + " (" + m.i + "/" + m.n + ")", m.i / m.n); else res(m); };
       sw.postMessage({ type: "update", base: u, ver: j.version, files: j.files, local }, [ch.port2]); setTimeout(() => res({ t: "err", e: "timeout" }), 15 * 60000); });
